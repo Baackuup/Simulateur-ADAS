@@ -44,5 +44,5 @@
     const n = need(v);
     return { fail: real ? xOk === null || xOk < n : xOk !== null, tOk, xOk, need: n, tEnd: START / v, log };
   }
-  A.register({ id: 'fusion', name: 'Fusion de capteurs', question: 'Quand la caméra et le radar se trompent-ils ensemble ?', system, odd, kinds, simulate, need, START });
+  A.register({ id: 'fusion', name: 'Fusion de capteurs', question: 'Quand la caméra et le radar se trompent-ils ensemble ?', system, odd, kinds, simulate, need, fade, HIT, MISS, START });
 })(typeof module !== 'undefined' ? (module.exports = require('../../core/core.js')) : self.ADAS);

@@ -28,12 +28,16 @@
   };
   const tire = (C, al, cap) => cap * Math.tanh(C * al / cap);
 
+  // Un pas du modèle bicyclette. st = { e, psi, vy, r } ; k = courbure de la route ; fw = force latérale du vent.
+  function bike(st, del, v, k, mu, fw, dt) {
+    const F1 = tire(CF, del - (st.vy + LA * st.r) / v, mu * M * G * LB / L), F2 = tire(CR, (LB * st.r - st.vy) / v, mu * M * G * LA / L), ay = (F1 + F2 + fw) / M;
+    st.vy += (ay - v * st.r) * dt; st.r += (LA * F1 - LB * F2) / IZ * dt; st.psi += (st.r - k * v) * dt; st.e += (st.vy + v * st.psi) * dt; return ay;
+  }
   function simulate(kind, s, sys, seed, trace) {
     const R = rng(seed + 1), v = s.v0 / 3.6, K = kind === 'out' ? s.curv / 1000 : 0, log = trace ? [] : null;
     const T = kind === 'out' ? Math.min(20, (ENTRY + CLOTH + 170) / v) : 12, D = Math.round(sys.lat / (DT * SENSE));
     const curv = d => K * Math.min(1, Math.max(0, (d - ENTRY) / CLOTH)), W = 2 * Math.PI * s.freq, g = sys.gain * Math.PI / 180, rmax = sys.rate * Math.PI / 180;
-    const Ff = s.mu * M * G * LB / L, Fr = s.mu * M * G * LA / L;
-    let e = 0, psi = 0, vy = 0, r = 0, del = 0, cmd = 0, d = 0, t = 0, fe = 0, sum = 0, n = 0, tOut = null, max = 0; const buf = [];
+    const st = { e: 0, psi: 0, vy: 0, r: 0 }; let e = 0, psi = 0, del = 0, cmd = 0, d = 0, t = 0, fe = 0, sum = 0, n = 0, tOut = null, max = 0; const buf = [];
     for (let i = 0; t < T; i++, t = i * DT) {
       const k = curv(d);
       if (i % SENSE === 0) {
@@ -44,16 +48,14 @@
         cmd = mk * (L + KUS * v * v) - g * fe;
       }
       del += Math.max(-rmax * DT, Math.min(rmax * DT, cmd - del));
-      const fw = s.gust * Math.sin(W * t), F1 = tire(CF, del - (vy + LA * r) / v, Ff), F2 = tire(CR, (LB * r - vy) / v, Fr);
-      const ay = (F1 + F2 + fw) / M;
-      vy += (ay - v * r) * DT; r += (LA * F1 - LB * F2) / IZ * DT; psi += (r - k * v) * DT; e += (vy + v * psi) * DT; d += v * DT;
+      const ay = bike(st, del, v, k, s.mu, s.gust * Math.sin(W * t), DT); ({ e, psi } = st); d += v * DT;
       if (t > 1) { sum += (ay - k * v * v) ** 2; n++; } max = Math.max(max, Math.abs(e));
       if (log && i % 5 === 0) log.push({ t, e, psi, d, del, ay, k });
       if (tOut === null && Math.abs(e) > HALF) { tOut = t; if (!trace) break; }
       if (Math.abs(e) > 6) { t += DT; break; }
     }
     const rms = Math.sqrt(sum / Math.max(1, n));
-    return { fail: kind === 'out' ? tOut !== null : rms > FELT || tOut !== null, tOut, max, rms, need: K * v * v, r, vy, del, tEnd: t, log };
+    return { fail: kind === 'out' ? tOut !== null : rms > FELT || tOut !== null, tOut, max, rms, need: K * v * v, r: st.r, vy: st.vy, del, tEnd: t, log };
   }
-  A.register({ id: 'voie', name: 'Maintien de voie', question: 'Quel virage ordinaire fait sortir la voiture de sa voie ?', system, odd, kinds, simulate, HALF, ENTRY, CLOTH, KUS, L, cloudN: 200 });
+  A.register({ id: 'voie', name: 'Maintien de voie', question: 'Quel virage ordinaire fait sortir la voiture de sa voie ?', system, odd, kinds, simulate, bike, HALF, ENTRY, CLOTH, KUS, L, cloudN: 200 });
 })(typeof module !== 'undefined' ? (module.exports = require('../../core/core.js')) : self.ADAS);

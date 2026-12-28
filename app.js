@@ -9,7 +9,7 @@ let S = all.aeb, E = A.models.aeb, KS = Object.keys(E.KINDS), rep = null, t = 0,
 
 /* --- état conservé : rechargement à chaud et navigateur --- */
 const pack = p => ({ sys: p.sys, kind: p.kind, odd: Object.fromEntries(Object.keys(p.odd).map(k => [k, [p.odd[k].mu, p.odd[k].sd]])) });
-const state = () => ({ cur: S.id, p: Object.fromEntries(IDS.map(id => [id, pack(all[id])])) });
+const state = () => ({ view, sim: A.simu.state(), cur: S.id, p: Object.fromEntries(IDS.map(id => [id, pack(all[id])])) });
 function unpack(p, d) {
   if (!d || !d.sys) return; const M = A.models[p.id];
   for (const s of M.SYSTEM) if (Number.isFinite(d.sys[s.k])) p.sys[s.k] = Math.min(s.max, Math.max(s.min, d.sys[s.k]));
@@ -97,10 +97,15 @@ function push() { S.undo.push({ ...S.sys }); if (S.undo.length > 50) S.undo.shif
 function clearCloud() { S.pts = []; $('prog').textContent = ''; cloud(); }
 const hardOf = q => E.SYSTEM.filter(s => !s.soft).map(s => q[s.k]).join();
 function swap(q) { const old = hardOf(S.sys); S.sys = { ...q }; if (hardOf(S.sys) !== old) clearCloud(); sync(); run(); }
-// Affiche un projet : commandes, textes et calcul.
+let view = '';
+const mark = id => document.querySelectorAll('#nav a').forEach(q => { if (q.hash === '#' + id) { q.setAttribute('aria-current', 'page'); $('nav').scrollLeft = q.offsetLeft - 40; } else q.removeAttribute('aria-current'); });
+// Affiche le simulateur ou un projet : commandes, textes et calcul.
 function open(id) {
+  view = id; document.body.classList.toggle('sim', id === 'simulateur');
+  if (id === 'simulateur') { clearTimeout(timer); if (worker) worker.terminate(); job++; exploring = false; document.body.classList.remove('busy'); mark(id); $('name').textContent = 'Simulateur de conduite'; $('question').textContent = 'Six aides à la conduite dans une seule voiture. Coupe-en une et regarde ce qui casse.'; A.simu.show(true); return; }
+  A.simu.show(false);
   clearTimeout(timer); S = all[id]; E = A.models[id]; KS = Object.keys(E.KINDS); rep = null; cx.clearRect(0, 0, W, H);
-  document.querySelectorAll('#nav a').forEach(q => { if (q.hash === '#' + id) { q.setAttribute('aria-current', 'page'); $('nav').scrollLeft = q.offsetLeft - 40; } else q.removeAttribute('aria-current'); });
+  mark(id);
   $('name').textContent = E.name; $('question').textContent = E.question; $('limits').textContent = A.scenes[id].limits; $('cn').textContent = fr(E.cloudN || 1200);
   $('kinds').innerHTML = KS.map(k => `<button id="k-${k}">${E.KINDS[k].tab}</button>`).join('');
   for (const k of KS) $('k-' + k).onclick = () => { S.kind = k; sync(); show(); save(); };
@@ -126,12 +131,12 @@ $('play').onclick = () => { playing = !playing; if (playing && rep && t >= rep.t
 $('seek').oninput = e => { playing = false; $('play').textContent = 'Lecture'; if (rep) { t = rep.tEnd * e.target.value / 1000; draw(); } };
 
 const sizer = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); draw(); cloud(); });
-const fromHash = () => all[location.hash.slice(1)] && location.hash.slice(1);
-function start(d) { let old = null; try { old = JSON.parse(localStorage.getItem('rupture')); } catch {} restore(d && (d.p || d.sys) ? d : old);
-  $('nav').innerHTML = IDS.map(id => `<a href="#${id}">${A.models[id].name}</a>`).join('');
-  $('nav').onclick = e => { const q = e.target.closest('a'); if (q && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (q.hash === location.hash) return; try { history.replaceState(null, '', q.hash); } catch {} open(q.hash.slice(1)); } };
-  addEventListener('hashchange', () => { const id = fromHash(); if (id && id !== S.id) open(id); });
-  $('play').textContent = playing ? 'Pause' : 'Lecture'; open(fromHash() || S.id); sizer.observe(cv); sizer.observe($('cloud')); requestAnimationFrame(frame); }
+const fromHash = () => { const h = location.hash.slice(1); return (all[h] || h === 'simulateur') && h; };
+function start(d) { let old = null; try { old = JSON.parse(localStorage.getItem('rupture')); } catch {} restore(d && (d.p || d.sys) ? d : old); A.simu.restore(d && d.sim);
+  $('nav').innerHTML = '<a href="#simulateur">Simulateur</a>' + IDS.map(id => `<a href="#${id}">${A.models[id].name}</a>`).join('');
+  $('nav').onclick = e => { const q = e.target.closest('a'); if (q && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (q.hash === '#' + view) return; try { history.replaceState(null, '', q.hash); } catch {} open(q.hash.slice(1)); } };
+  addEventListener('hashchange', () => { const id = fromHash(); if (id && id !== view) open(id); });
+  $('play').textContent = playing ? 'Pause' : 'Lecture'; open(fromHash() || (d && d.view) || 'simulateur'); sizer.observe(cv); sizer.observe($('cloud')); requestAnimationFrame(frame); }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
 }

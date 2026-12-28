@@ -52,5 +52,5 @@
     const drop = v0 - min, ratio = drop / dv;
     return { fail: crash !== null || (kind === 'wave' ? ratio > 1.05 : inserted && peak < -HARD), crash, ratio, drop: drop * 3.6, peak: -peak, inserted, gap0, tEnd, log };
   }
-  A.register({ id: 'acc', name: 'Régulateur de distance', question: 'Quel petit ralentissement une file de voitures transforme-t-elle en bouchon ?', system, odd, kinds, simulate, stable, N, LEN, cloudN: 300 });
+  A.register({ id: 'acc', name: 'Régulateur de distance', question: 'Quel petit ralentissement une file de voitures transforme-t-elle en bouchon ?', system, odd, kinds, simulate, follow, stable, N, LEN, cloudN: 300 });
 })(typeof module !== 'undefined' ? (module.exports = require('../../core/core.js')) : self.ADAS);

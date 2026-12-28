@@ -67,5 +67,5 @@
     const warn = tIn !== null && tAlert !== null ? tIn - tAlert : 0;
     return { fail: kind === 'late' ? tIn !== null && warn < WARN : tAlert !== null, tAlert, tIn, warn, tEnd: t, log };
   }
-  A.register({ id: 'prediction', name: 'Prédiction de piétons', question: 'Quel comportement banal trompe la prédiction d’un piéton ?', system, odd, kinds, simulate, imm, crossing, WARN, cloudN: 300 });
+  A.register({ id: 'prediction', name: 'Prédiction de piétons', question: 'Quel comportement banal trompe la prédiction d’un piéton ?', system, odd, kinds, simulate, step, imm, crossing, WARN, cloudN: 300 });
 })(typeof module !== 'undefined' ? (module.exports = require('../../core/core.js')) : self.ADAS);

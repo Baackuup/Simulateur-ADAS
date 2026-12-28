@@ -53,5 +53,5 @@
     }
     return { fail: res === kind, res, act: P.act, plan: P, impact: impact * 3.6, tEnd: t, log };
   }
-  A.register({ id: 'trajectoire', name: 'Freiner ou éviter', question: 'Dans quel cas ordinaire le mauvais choix mène-t-il au choc ?', system, odd, kinds, simulate, plan, swerveT, LEN });
+  A.register({ id: 'trajectoire', name: 'Freiner ou éviter', question: 'Dans quel cas ordinaire le mauvais choix mène-t-il au choc ?', system, odd, kinds, simulate, plan, swerveT, shape, CLEAR, LEN });
 })(typeof module !== 'undefined' ? (module.exports = require('../../core/core.js')) : self.ADAS);

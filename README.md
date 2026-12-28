@@ -1,10 +1,15 @@
 # ADAS
 
-Six bancs d'essai interactifs d'aide à la conduite. Pour chacun, on règle le système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
+Six bancs d'essai interactifs d'aide à la conduite, et un simulateur qui les réunit dans une seule voiture.
 
-*English summary: six interactive test benches for driver-assistance functions. Each one searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
+- **Le simulateur** : on coupe une fonction ou on change la météo, et on voit quelle étape du trajet échoue.
+- **Les bancs d'essai** : on règle un système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
 
-![Vue de dessus d'un freinage d'urgence au point de rupture](projects/aeb/capture.png)
+*English summary: six interactive test benches for driver-assistance functions, plus a simulator that runs them together in one car. Each bench searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
+
+![Simulateur : évitement d'un obstacle](simulateur/capture.png)
+
+Le fonctionnement et les résultats du simulateur sont décrits dans [son article](simulateur/README.md).
 
 ## Projets
 
@@ -46,6 +51,7 @@ L'interface utilise un Web Worker, elle ne s'ouvre donc pas directement en `file
 | `projects/<projet>/model.js` | paramètres, hypothèses et simulation |
 | `projects/<projet>/scene.js` | animation et textes |
 | `projects/<projet>/README.md` | article |
+| `simulateur/` | trajet complet : moteur, dessin, commandes et article |
 | `index.html`, `app.js`, `worker.js`, `style.css` | interface commune |
 | `test/` | vérifications communes, et chaque modèle face à un résultat théorique |
 | `scripts/` | expériences et figures des articles |
@@ -66,6 +72,7 @@ La recherche, les probabilités, l'interface et la ligne de commande s'appliquen
 npm run experiments            # tous les projets, moins d'une minute sur 4 cœurs
 npm run experiments -- acc     # un seul
 npm run figures
+npm run trips                  # statistiques du simulateur
 ```
 
 Les tirages sont à graine fixe : deux exécutions donnent les mêmes nombres.

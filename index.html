@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Bancs d’essai ADAS</title>
-<meta name="claude:search" content="Six simulateurs interactifs d’aide à la conduite : freinage d’urgence, régulateur de distance, maintien de voie, fusion de capteurs, prédiction de piétons, freiner ou éviter. On règle le système, puis un algorithme adverse cherche le scénario le plus banal qui le met en échec et le rejoue. Bandeau bleu signalisation, scènes animées, nuage de compromis. Aussi appelé bancs d’essai ADAS, falsification SOTIF, analyse FORM.">
+<title>Simulateur ADAS</title>
+<meta name="claude:search" content="Simulateur de conduite assistée vu de dessus : une voiture parcourt six étapes, on coupe une fonction ou on change la météo et on voit ce qui échoue. S’y ajoutent six bancs d’essai : freinage d’urgence, régulateur de distance, maintien de voie, fusion de capteurs, prédiction de piétons, freiner ou éviter. Un algorithme adverse y cherche le scénario le plus banal qui met le système en échec. Bandeau bleu signalisation, scènes animées. Aussi appelé bancs d’essai ADAS, falsification SOTIF, analyse FORM.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -14,6 +14,35 @@
   </div>
 </header>
 
+<div id="sim">
+<section class="road" aria-label="Trajet simulé">
+  <canvas id="road" role="img" aria-label="La voiture bleue sur la route, vue de dessus"></canvas>
+  <div class="in play"><button id="play2">Pause</button><input id="seek2" type="range" min="0" max="1000" value="0" aria-label="Position dans le trajet"><output id="clock2">0 s</output>
+  <div class="seg" id="speed" role="group" aria-label="Vitesse de lecture"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button></div></div>
+</section>
+<section class="band blue2"><div class="in chain" aria-label="Ce que fait la voiture en ce moment"><div class="c" id="c0"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Voir</h3><b></b><p></p><div class="g"><u></u></div></div><div class="c" id="c1"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="5" r="2"/><path d="M7 8v6l-3 6M7 14l3 6M7 10l4 2M14 12h7m-3-3 3 3-3 3"/></svg>Prévoir</h3><b></b><p></p><div class="g"><u></u></div></div><div class="c" id="c2"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 0L5 5m7 8 7-8M5 10V5h5M19 10V5h-5"/></svg>Décider</h3><b></b><p></p></div><div class="c" id="c3"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11h7m4 0h7M12 14v7"/></svg>Agir</h3><b></b><p></p><div class="g"><u></u></div></div></div></section>
+<div class="band"><div class="in">
+  <h2>Le trajet en six étapes</h2><p class="note">Clique sur une étape pour y aller.</p>
+  <div id="stages"></div>
+  <div class="cols part"><section>
+    <h2>Coupe une fonction</h2><p class="note">La relecture reprend à l’étape où elle sert.</p>
+    <div id="funcs"></div>
+  </section><section>
+    <h2>Change les conditions</h2>
+    <h3>Météo</h3><div class="seg" id="weather" role="group" aria-label="Météo"></div>
+    <div class="ctl"><label for="pace"><h3>Allure</h3></label><b id="paceTxt"></b><input id="pace" type="range" min="80" max="130" step="5"></div>
+    <h3 id="seedTxt"></h3><div class="row"><button id="other">Autre trajet au hasard</button><button id="demo">Tout remettre à zéro</button></div>
+  </section></div>
+  <section class="part">
+    <h2>Et sur 100 trajets au hasard ?</h2><p class="note">Mêmes réglages, mais des piétons, des obstacles et un bruit de capteur différents. <span id="manyTxt" role="status"></span></p>
+    <div id="many"></div>
+  </section>
+</div></div>
+<footer class="band blue"><div class="in cols">
+  <section><h2>Comment c’est relié</h2><p>Une seule voiture et une seule horloge. À 20 Hz, les détections alimentent la fusion, qui confirme les objets. La prédiction estime l’intention des piétons, puis la décision la plus prudente l’emporte. La direction et les freins l’appliquent avec leurs limites physiques.</p><p>Chaque fonction reprend les calculs de son banc d’essai, accessible dans les autres onglets.</p></section>
+  <section><h2>Ce que ça ne prouve pas</h2><p>Le trajet de démonstration est choisi pour que chaque fonction coupée fasse échouer son étape. Les 100 trajets montrent ce qui se passe en général, y compris les échecs avec tout allumé.</p><p>Les conditions sont des ordres de grandeur choisis à la main. Le simulateur aide à comprendre, il ne valide pas un système réel.</p></section>
+</div></footer></div>
+<div id="bench">
 <section class="road" aria-label="Relecture du scénario">
   <canvas id="scene" role="img" aria-label="Animation du scénario"></canvas>
   <div class="in play">
@@ -67,6 +96,7 @@
   <p id="limits"></p>
   <p>Les paramètres sont supposés indépendants, et les probabilités valent dans la situation décrite, pas par kilomètre. L’outil aide à raisonner sur un réglage. Il ne valide pas un système réel.</p></section>
 </div></footer>
+</div>
 <div id="tip" role="tooltip" hidden></div>
 <script src="core/core.js"></script><script src="core/draw.js"></script>
 <script src="projects/aeb/model.js"></script><script src="projects/aeb/scene.js"></script>
@@ -75,5 +105,6 @@
 <script src="projects/fusion/model.js"></script><script src="projects/fusion/scene.js"></script>
 <script src="projects/prediction/model.js"></script><script src="projects/prediction/scene.js"></script>
 <script src="projects/trajectoire/model.js"></script><script src="projects/trajectoire/scene.js"></script>
+<script src="simulateur/engine.js"></script><script src="simulateur/scene.js"></script><script src="simulateur/page.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -10,6 +10,7 @@
     "start": "python3 -m http.server",
     "test": "node --test",
     "experiments": "node scripts/experiments.js",
-    "figures": "node scripts/figures.js"
+    "figures": "node scripts/figures.js",
+    "trips": "node scripts/trips.js"
   }
 }
