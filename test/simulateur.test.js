@@ -1,6 +1,6 @@
 // Le trajet complet : chaîne, limites physiques et trajet de démonstration.
 const test = require('node:test'), assert = require('node:assert'), A = require('../simulateur/engine.js'), T = A.trip;
-const levels = o => T.drive({ seed: 199, ...o }).res.map(r => r.level), many = (o, n = 120) => { const c = T.STAGES.map(() => 0); for (let s = 1; s <= n; s++) T.drive({ ...o, vary: true, seed: s }).res.forEach((r, i) => c[i] += r.ok); return c.map(x => x / n); };
+const levels = o => T.drive({ seed: 26, ...o }).res.map(r => r.level), many = (o, n = 120) => { const c = T.STAGES.map(() => 0); for (let s = 1; s <= n; s++) T.drive({ ...o, vary: true, seed: s }).res.forEach((r, i) => c[i] += r.ok); return c.map(x => x / n); };
 
 test('démonstration : tout réussit, et chaque fonction coupée fait échouer son étape seule', () => {
   assert.deepEqual(levels({}), [0, 0, 0, 0, 0, 0]);

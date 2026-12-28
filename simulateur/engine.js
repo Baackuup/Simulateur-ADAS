@@ -27,6 +27,7 @@
   const SHIFT = 1.35;                                                        // déport visé, m
   const PATH_GAIN = 0.035;                                                   // rad/m, suivi d'une trajectoire planifiée
   const CLEARED = -0.7 + 0.85 + 0.85;                                       // déport minimal pour passer à côté de l'obstacle
+  const REARM = 2.5;                                                         // s, arrêt puis réarmement par le conducteur
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const stageAt = d => { let i = STAGES.length - 1; while (d < STAGES[i].from) i--; return i; };
 
@@ -44,8 +45,8 @@
     const objs = [lead, plate, p1, p2, crate, onc], swerveW = SHIFT;
     const res = STAGES.map(() => ({ ok: true, level: 0, text: '' })), stat = { gap: 9, emax: 0, plateBrake: 0, pedBrake: 0, acc: 0, urg: STAGES.map(() => false), swerved: false };
     const log = opt.log ? [] : null, bad = (i, level, text) => { if (level > res[i].level) Object.assign(res[i], { ok: false, level, text, t }); };
-    let leadT = null, p1T = null, p2T = null, dropped = null, aeb = false, wait = 0;
-    const crash = (o, i, rel) => { bad(i, 2, `Choc à ${Math.round(rel * 3.6)} km/h`); o.gone = true; v = 0; a = 0; hold = 1.6; mode = 'choc'; aeb = false; if (o === crate) plan = null; };
+    let leadT = null, p1T = null, p2T = null, dropped = null, aeb = false, wait = 0, latch = false, rest = 0;
+    const crash = (o, i, rel) => { bad(i, 2, `Choc à ${Math.round(rel * 3.6)} km/h`); o.gone = true; v = 0; a = 0; hold = 1.6; mode = 'choc'; aeb = false; latch = false; rest = 0; if (o === crate) plan = null; };
 
     for (let step = 0; d < END && t < 260; step++, t = step * DT) {
       const si = stageAt(d);
@@ -84,7 +85,7 @@
         /* --- décider --- */
         const set = limit(d + 25) / 3.6 * pace; want = clamp(0.6 * (set - v), -2, 1.6); mode = hold > 0 ? 'choc' : curv(d) > 0 ? 'virage' : 'roule'; why = null; aeb = false;
         const ask = (x, m, o) => { if (x < want) { want = x; mode = m; why = o.id; } };
-        const urgent = (o, ttc) => { if (on.aeb && ttc < S.aeb.ttc) { aeb = true; ask(-S.aeb.amax, 'urgence', o); } };
+        const urgent = (o, ttc) => { if (on.aeb && ttc < S.aeb.ttc) { aeb = latch = true; ask(-S.aeb.amax, 'urgence', o); } };
         if (hold <= 0) for (const o of objs) {
           if (o.gone || !o.live || !o.conf || o.x < 0) continue; const x = Math.max(0.1, o.x), stop = m => v * v / (2 * Math.max(0.3, x - m));
           if (o === lead) { if (Math.abs(o.l) > 1.9) continue; const cl = v - o.v;
@@ -96,7 +97,11 @@
             if (o === crate && !plan) { const s = { v0: v * 3.6, d: x, w: swerveW, far: onc.d - d - NOSE, vo: onc.v * 3.6, mu: w.mu }; plan = TRAJ.plan(s, { ...S.traj, lat: 0.1 }, s.far * (1 + 0.08 * R.n()), s.vo * (1 + 0.08 * R.n())); if (!on.evite) plan.act = 'brake'; plan.d0 = d; plan.t0 = t; plan.v = v; if (plan.act === 'swerve') { stat.swerved = true; continue; } }
             const need = stop(3); ask(-clamp(need, 0, on.aeb ? S.aeb.amax : 3), need > 3.5 && on.aeb ? 'urgence' : 'freine', o); if (v > 0.3) urgent(o, x / v); }
         }
-        if (plan && plan.act === 'swerve' && d < CRATE + 60 && hold <= 0) { mode = 'evite'; why = 'crate'; want = Math.max(want, -0.5); if (want > 0) want = 0; }
+        // Freinage d'urgence verrouillé jusqu'à l'arrêt ; le régulateur reste en veille jusqu'à ce que le conducteur le réarme.
+        if (hold > 0) { latch = false; rest = 0; }
+        if (latch) { if (v > 0.05) { want = -S.aeb.amax; mode = 'urgence'; } else { latch = false; rest = REARM; } }
+        if (rest > 0) { rest -= SENSE * DT; want = -1; mode = 'veille'; }
+        if (plan && plan.act === 'swerve' && d < CRATE + 60 && hold <= 0 && !latch && rest <= 0) { mode = 'evite'; why = 'crate'; want = Math.max(want, -0.5); if (want > 0) want = 0; }
         if (mode === 'urgence') stat.urg[si] = true;
 
         /* --- agir : direction --- */

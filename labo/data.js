@@ -1,0 +1,122 @@
+/* Données du simulateur : sources, paramètres, véhicules, essais. Une valeur sans source publique est marquée H (hypothèse). */
+(function (A) {
+  'use strict';
+  const SOURCES = {
+    H: { n: 'Hypothèse', t: 'Ordre de grandeur choisi sans source publique vérifiée. À remplacer par ta valeur.' },
+    R152: { n: 'Règlement ONU 152', t: 'Freinage d’urgence automatique des véhicules M1 et N1.', u: 'https://eur-lex.europa.eu/eli/reg/2024/2497/oj' },
+    R131: { n: 'Règlement ONU 131', t: 'Freinage d’urgence automatique des véhicules lourds.', u: 'https://eur-lex.europa.eu/eli/reg/2025/1329/oj' },
+    R13H: { n: 'Règlement ONU 13-H', t: 'Freinage des voitures particulières.', u: 'https://eur-lex.europa.eu/eli/reg/2023/401/oj' },
+    R13: { n: 'Règlement ONU 13', t: 'Freinage des véhicules lourds.', u: 'https://documents.un.org/doc/undoc/gen/g04/238/76/pdf/g0423876.pdf' },
+    NCAP: { n: 'Euro NCAP, Frontal Collisions v1.2 (juillet 2026)', t: 'Vitesses et configurations des essais.', u: 'https://cdn.euroncap.com/cars/assets/Euro_NCAP_Protocol_Crash_Avoidance_Frontal_Collisions_v1_2_220d87e28a.pdf' },
+    REN: { n: 'Notice Renault, régulateur adaptatif Stop & Go', t: 'Temps de suivi, redémarrage automatique, mise en veille.', u: 'https://www.user-manual.renault.com/ko/node/22142' },
+    MDPI: { n: 'Étude AEB expérimentale, Vehicles 7(4):152', t: 'Temps de réponse d’un freinage hydraulique : 0,2 à 0,4 s.', u: 'https://www.mdpi.com/2624-8921/7/4/152' },
+    BOSCH: { n: 'Bosch, Multi purpose camera', t: 'Champ horizontal ±60°, portée jusqu’à 300 m.', u: 'https://www.bosch-mobility.com/en/solutions/camera/multi-purpose-camera/' },
+    GREEN: { n: 'Green (2000), Transportation Human Factors 2(3)', t: 'Temps de freinage du conducteur : 0,70 à 0,75 s attendu, 1,25 s inattendu, 1,5 s surprise. Valeurs lues dans des résumés, pas dans l’article.', u: 'https://doi.org/10.1207/STHF0203_2' },
+    WONG: { n: 'Wong, Theory of Ground Vehicles, 2e éd., p. 26', t: 'Adhérence maximale : bitume sec 0,80 à 0,90, mouillé 0,50 à 0,70, neige tassée 0,20, glace 0,10. Repris par hpwizard.com.', u: 'https://hpwizard.com/tire-friction-coefficient.html' },
+    DEKRA: { n: 'DEKRA, essai d’un ensemble articulé de 38,5 t', t: 'Environ 41 m depuis 80 km/h, soit près de 6 m/s². Valeur lue dans un extrait de recherche, la page n’a pas pu être ouverte.', u: 'https://www.dekra-roadsafety.com/en/braking-distance-reduced-almost-third/' },
+    DIM: { n: 'Wikipédia (en), fiches des modèles', t: 'Dimensions : Clio VI, Golf 8, Série 3 G20, 3008 III, Master IV.', u: 'https://en.wikipedia.org/wiki/BMW_3_Series_(G20)' },
+    D9653: { n: 'Directive 96/53/CE, annexe I', t: 'Ensemble articulé : 16,50 m et 40 t au maximum.', u: 'https://www.legislation.gov.uk/eudr/1996/53/annex/I' }
+  };
+  const GROUPS = { aeb: 'Freinage d’urgence (AEB)', acc: 'Régulateur adaptatif (ACC)', drv: 'Conducteur', sen: 'Capteurs et perception', veh: 'Véhicule' };
+  // [clé, groupe, nom, unité, min, max, pas, défaut, source, précision]
+  const P = [
+    ['aeb', 'aeb', 'AEB actif', '', 0, 1, 1, 1, 'R152', '§5.1 : actif par défaut'],
+    ['ttcW', 'aeb', 'Alerte : seuil TTC', 's', 0, 8, .1, 2.6, 'R152', '§5.2.1.1 : l’alerte précède le freinage d’urgence d’au moins 0,8 s. Le seuil lui-même est une hypothèse.'],
+    ['ttcP', 'aeb', 'Freinage partiel : seuil TTC', 's', 0, 6, .05, 1.7, 'H', ''],
+    ['aP', 'aeb', 'Freinage partiel : demande', 'm/s²', 0, 10, .1, 4, 'H', 'R152 impose au moins 5 m/s² pour la phase d’urgence, pas pour ce palier.'],
+    ['ttcF', 'aeb', 'Freinage maximal : seuil TTC', 's', 0, 5, .05, 1.2, 'H', ''],
+    ['aF', 'aeb', 'Freinage maximal : demande', 'm/s²', 1, 12, .1, 10, 'R152', '§5.2.1.2 : au moins 5,0 m/s². L’adhérence plafonne ensuite.'],
+    ['gate', 'aeb', 'Décélération nécessaire minimale', 'm/s²', 0, 9, .1, 1.5, 'H', 'Sous ce besoin, un freinage doux suffit et l’AEB n’intervient pas.'],
+    ['marg', 'aeb', 'Marge latérale du couloir', 'm', 0, 1.5, .05, .25, 'H', ''],
+    ['vMin', 'aeb', 'Vitesse minimale d’activation', 'km/h', 0, 60, 1, 5, 'R152', '§5.2.1.3 : actif au moins de 10 à 60 km/h. Un freinage commencé se poursuit au-dessous.'],
+    ['rel', 'aeb', 'Fin du freinage maximal', '', 0, 1, 1, 0, 'R152', '§5.2.1.2 : le freinage peut s’interrompre si le danger disparaît. Le règlement autorise donc les deux choix.', ['Verrouillé jusqu’à l’arrêt', 'Relâché si le danger disparaît']],
+    ['tRel', 'aeb', 'Danger absent avant relâche', 's', 0, 3, .05, .4, 'H', ''],
+    ['tHold', 'aeb', 'Maintien des freins après l’arrêt', 's', 0, 10, .1, 2, 'H', ''],
+    ['acc', 'acc', 'ACC actif au départ', '', 0, 1, 1, 1, 'REN', 'Ignoré dans les essais où l’ACC est coupé.'],
+    ['h', 'acc', 'Temps de suivi', 's', .6, 4, .05, 2, 'REN', 'Quatre réglages : 1,2, 1,6, 2,0 (défaut) et 2,4 s.'],
+    ['d0', 'acc', 'Distance à l’arrêt', 'm', 1, 10, .1, 4, 'REN', '« Quelques mètres ». La valeur exacte est une hypothèse.'],
+    ['kp', 'acc', 'Gain sur la distance', '1/s²', .02, 1, .01, .3, 'H', ''],
+    ['kv', 'acc', 'Gain sur la vitesse relative', '1/s', .1, 3, .05, .9, 'H', ''],
+    ['accB', 'acc', 'Freinage maximal de l’ACC', 'm/s²', .5, 6, .1, 3, 'REN', 'Jusqu’à un tiers de la capacité de freinage.'],
+    ['accA', 'acc', 'Accélération maximale', 'm/s²', .2, 4, .1, 1.5, 'H', ''],
+    ['accJ', 'acc', 'Jerk maximal', 'm/s³', .3, 15, .1, 2.5, 'H', 'La norme ISO 15622 fixe une limite, mais son texte est payant : non vérifiée.'],
+    ['tAuto', 'acc', 'Redémarrage automatique si arrêt inférieur à', 's', 0, 60, .5, 3, 'REN', 'Environ 3 s, ou 30 s selon l’équipement. Au-delà, il faut presser RES ou accélérer.'],
+    ['stat', 'acc', 'Suit une cible jamais vue en mouvement', '', 0, 1, 1, 0, 'REN', 'La notice demande de reprendre la main face à un véhicule arrêté ou très lent.'],
+    ['drv', 'drv', 'Réaction du conducteur', '', 0, 2, 1, 0, 'H', 'Les essais réglementaires excluent l’intervention du conducteur.', ['Aucune, comme en essai', 'Freine à l’alerte', 'Attentif à la route']],
+    ['tr', 'drv', 'Temps de réaction', 's', .2, 4, .05, 1.25, 'GREEN', '0,75 s attendu, 1,25 s inattendu, 1,5 s surprise.'],
+    ['drvB', 'drv', 'Freinage du conducteur', 'm/s²', 1, 10, .1, 6, 'H', ''],
+    ['re', 'drv', 'Reprend la route après l’AEB', '', 0, 1, 1, 1, 'H', 'Le conducteur redémarre et réarme l’ACC. Sinon le véhicule reste arrêté.'],
+    ['tRe', 'drv', 'Délai avant reprise, voie libre', 's', 0, 20, .1, 2, 'H', ''],
+    ['cam', 'sen', 'Caméra active', '', 0, 1, 1, 1, 'BOSCH', ''],
+    ['camR', 'sen', 'Caméra : portée sur véhicule', 'm', 5, 300, 5, 150, 'BOSCH', 'Jusqu’à 300 m annoncés. 150 m retenus par prudence (hypothèse).'],
+    ['camP', 'sen', 'Caméra : portée sur piéton', 'm', 5, 200, 5, 80, 'H', ''],
+    ['camF', 'sen', 'Caméra : demi-champ horizontal', '°', 5, 90, 1, 60, 'BOSCH', '±60°'],
+    ['rad', 'sen', 'Radar actif', '', 0, 1, 1, 1, 'H', ''],
+    ['radR', 'sen', 'Radar : portée sur véhicule', 'm', 5, 350, 5, 200, 'H', ''],
+    ['radP', 'sen', 'Radar : portée sur piéton', 'm', 5, 200, 5, 60, 'H', ''],
+    ['radF', 'sen', 'Radar : demi-champ horizontal', '°', 3, 90, 1, 45, 'H', ''],
+    ['pd', 'sen', 'Taux de détection par cycle', '%', 5, 100, 1, 95, 'H', 'Par capteur, cible dans le champ et non masquée.'],
+    ['cyc', 'sen', 'Période de mesure', 'ms', 10, 200, 10, 50, 'H', ''],
+    ['lat', 'sen', 'Latence capteur et calcul', 'ms', 0, 600, 10, 100, 'H', 'Seul « temps de réaction » du système, avec la confirmation et les freins.'],
+    ['nc', 'sen', 'Détections pour confirmer', '', 1, 20, 1, 3, 'H', 'Tous capteurs confondus. Un cycle manqué est toléré.'],
+    ['two', 'sen', 'L’AEB exige l’accord des deux capteurs', '', 0, 1, 1, 0, 'H', 'Moins de fausses alertes, mais confirmation plus tardive.'],
+    ['sx', 'sen', 'Bruit de distance', 'm', 0, 5, .05, .3, 'H', 'Écart-type.'],
+    ['sy', 'sen', 'Bruit latéral', 'm', 0, 1, .01, .08, 'H', 'Écart-type.'],
+    ['sv', 'sen', 'Bruit de vitesse radar', 'm/s', 0, 2, .01, .1, 'H', 'Écart-type.'],
+    ['m', 'veh', 'Masse en charge', 'kg', 600, 44000, 10, 1700, 'H', ''],
+    ['len', 'veh', 'Longueur', 'm', 2, 18.75, .01, 4.71, 'DIM', ''],
+    ['wid', 'veh', 'Largeur', 'm', 1.2, 2.6, .01, 1.83, 'DIM', ''],
+    ['fb', 'veh', 'Force de freinage maximale', 'kN', 3, 500, .5, 19, 'H', 'Plafond des freins. Au-dessous, c’est l’adhérence qui limite.'],
+    ['eta', 'veh', 'Part de l’adhérence utilisable', '%', 30, 100, 1, 95, 'H', 'Efficacité de l’ABS et de la répartition.'],
+    ['tb', 'veh', 'Temps mort des freins', 's', 0, 1, .01, .1, 'MDPI', 'Temps mort et montée : 0,2 à 0,4 s au total.'],
+    ['tm', 'veh', 'Montée en pression, de 0 au maximum', 's', .02, 1.5, .01, .25, 'MDPI', 'R13 et R13-H limitent la réponse totale à 0,6 s.'],
+    ['pw', 'veh', 'Puissance', 'kW', 20, 600, 1, 135, 'H', ''],
+    ['cda', 'veh', 'Traînée SCx', 'm²', .3, 10, .01, .6, 'H', ''],
+    ['crr', 'veh', 'Résistance au roulement', '', .003, .05, .001, .012, 'H', '']
+  ].map(([k, g, n, u, min, max, step, def, src, note, opts]) => ({ k, g, n, u, min, max, step, def, src, note, opts, bool: max === 1 && step === 1 && !opts }));
+  const dimS = { len: 'DIM', wid: 'DIM' };
+  const VEHICLES = {
+    citadine: { n: 'Citadine', cat: 'M1', color: '#1d63d8', p: { m: 1300, len: 4.12, wid: 1.77, fb: 14.5, pw: 75, cda: .65 }, s: dimS, d: 'Gabarit Clio VI' },
+    compacte: { n: 'Compacte', cat: 'M1', color: '#1d63d8', p: { m: 1500, len: 4.28, wid: 1.79, fb: 16.5, pw: 110, cda: .62 }, s: { ...dimS, m: 'DIM' }, d: 'Gabarit Golf 8' },
+    berline: { n: 'Berline', cat: 'M1', color: '#1d63d8', p: {}, s: { ...dimS, m: 'DIM' }, d: 'Gabarit Série 3 G20' },
+    suv: { n: 'SUV', cat: 'M1', color: '#1d63d8', p: { m: 1850, len: 4.54, wid: 1.89, fb: 20, pw: 120, cda: .75 }, s: dimS, d: 'Gabarit 3008 III' },
+    utilitaire: { n: 'Utilitaire', cat: 'N1', color: '#1d63d8', p: { m: 2800, len: 5.58, wid: 2.08, fb: 26, eta: 90, pw: 110, cda: 1.6, tm: .3 }, s: { len: 'DIM' }, d: 'Gabarit Master IV L2' },
+    porteur: { n: 'Camion porteur 19 t', cat: 'N3', color: '#1d63d8', p: { m: 16000, len: 9.5, wid: 2.55, fb: 100, eta: 80, pw: 210, cda: 5.2, crr: .007, tb: .2, tm: .4, ttcW: 3.9, ttcP: 2.9, ttcF: 2.2, aF: 7, gate: 1, accB: 2, accA: .8 }, s: { tb: 'R13', tm: 'R13' }, d: 'Freins pneumatiques' },
+    semi: { n: 'Semi-remorque 40 t', cat: 'N3', color: '#1d63d8', p: { m: 38500, len: 16.5, wid: 2.55, fb: 231, eta: 75, pw: 340, cda: 5.8, crr: .006, tb: .2, tm: .4, ttcW: 3.9, ttcP: 2.9, ttcF: 2.2, aF: 7, gate: 1, accB: 2, accA: .6 }, s: { m: 'DEKRA', fb: 'DEKRA', len: 'D9653', tb: 'R13', tm: 'R13' }, d: '231 kN pour 38,5 t, soit 6 m/s²' }
+  };
+  const KINDS = { car: { n: 'Voiture', l: 4.3, w: 1.8 }, truck: { n: 'Camion', l: 12, w: 2.5 }, moto: { n: 'Moto', l: 2.1, w: .8 }, bike: { n: 'Vélo', l: 1.8, w: .5, vru: 1 }, adult: { n: 'Piéton adulte', l: .5, w: .5, vru: 1 }, child: { n: 'Piéton enfant', l: .4, w: .4, vru: 1 }, block: { n: 'Obstacle fixe', l: 1.5, w: 1.8 } };
+  const ROADS = { piste: ['Piste d’essai sèche', 1.0, 'R152', '§2.14 : au moins 0,9 ou 1,017 selon le pneu de mesure'], sec: ['Route sèche', .85, 'WONG', '0,80 à 0,90'], mouille: ['Route mouillée', .6, 'WONG', '0,50 à 0,70'], neige: ['Neige tassée', .2, 'WONG', ''], glace: ['Glace', .1, 'WONG', ''] };
+  /* Acteur : d = distance initiale (du : 's' = secondes à la vitesse de l'ego, 'm' = mètres), y = position latérale (m, >0 à gauche),
+   * v = vitesse (km/h), ev = changements de vitesse { t, v, a }, lat = changement de voie { t, y, dur },
+   * cross = traversée { side: -1 droite / 1 gauche, vy km/h, imp % de la largeur, y0 m, stop : s'arrête à cette distance du flanc (m) }. */
+  const car = o => ({ kind: 'car', d: 5, du: 's', y: 0, v: 0, ev: [], lat: null, cross: null, ...o }), ped = o => car({ kind: 'adult', ...o });
+  const T = (n, g, d, v, actors, o = {}) => ({ n, g, d, v, vset: v, acc: 0, road: 'piste', mu: 1, fog: 100, slope: 0, dur: 14, actors, ...o });
+  const parked = (d, y = -2.75) => car({ d, du: 'm', y });
+  const TESTS = {
+    ccrs: T('Voiture à l’arrêt (CCRs)', 'Euro NCAP', 'AEB noté de 10 à 50 km/h, alerte seule de 60 à 80 km/h.', 50, [car({ d: 5 })], { src: 'NCAP' }),
+    ccrm: T('Voiture lente à 20 km/h (CCRm)', 'Euro NCAP', 'AEB noté de 30 à 130 km/h. Cible à 20 km/h jusqu’à 80 km/h, puis plus rapide.', 60, [car({ d: 5, v: 20 })], { src: 'NCAP' }),
+    ccrb: T('Voiture qui freine (CCRb)', 'Euro NCAP', 'Même vitesse, 1,0 s d’écart, cible à −4 m/s².', 50, [car({ d: 1, v: 50, ev: [{ t: 2, v: 0, a: 4 }] })], { src: 'NCAP', same: 1 }),
+    cpna25: T('Piéton adulte depuis la droite, 25 % (CPNA)', 'Euro NCAP', 'Marche à 5 km/h, impact visé à 25 % de la largeur.', 40, [ped({ d: 5, cross: { side: -1, vy: 5, imp: 25, y0: 5, stop: null } })], { src: 'NCAP' }),
+    cpna75: T('Piéton adulte depuis la droite, 75 % (CPNA)', 'Euro NCAP', 'Marche à 5 km/h, impact visé à 75 % de la largeur.', 40, [ped({ d: 5, cross: { side: -1, vy: 5, imp: 75, y0: 5, stop: null } })], { src: 'NCAP' }),
+    cpfa: T('Piéton qui court depuis la gauche (CPFA)', 'Euro NCAP', 'Court à 8 km/h, impact visé à 50 %.', 40, [ped({ d: 5, cross: { side: 1, vy: 8, imp: 50, y0: 6, stop: null } })], { src: 'NCAP' }),
+    cpnco: T('Enfant masqué depuis la droite (CPNCO)', 'Euro NCAP', '5 km/h, derrière deux véhicules garés. Les cotes du masque sont simplifiées.', 40, [ped({ kind: 'child', d: 60, du: 'm', cross: { side: -1, vy: 5, imp: 50, y0: 4, stop: null } }), parked(54.5), parked(49.5)], { src: 'NCAP' }),
+    cpla: T('Piéton qui marche dans la voie (CPLA)', 'Euro NCAP', 'Marche à 5 km/h dans le même sens.', 50, [ped({ d: 5, v: 5 })], { src: 'NCAP' }),
+    cbna: T('Cycliste depuis la droite (CBNA)', 'Euro NCAP', 'Roule à 15 km/h, impact visé à 50 %.', 40, [ped({ kind: 'bike', d: 5, cross: { side: -1, vy: 15, imp: 50, y0: 12, stop: null } })], { src: 'NCAP' }),
+    sgc: T('Arrêt court en file', 'Usage', 'La file repart juste après l’arrêt : l’ACC repart seul.', 50, [car({ d: 2.6, v: 50, ev: [{ t: 3, v: 0, a: 2 }, { t: 16.5, v: 50, a: 1.5 }] })], { acc: 1, same: 1, dur: 34, road: 'sec', mu: .85 }),
+    sgl: T('Arrêt long en file', 'Usage', 'La voiture de devant s’arrête longtemps : l’ACC attend le conducteur.', 50, [car({ d: 2.6, v: 50, ev: [{ t: 3, v: 0, a: 2 }, { t: 22, v: 50, a: 1.5 }] })], { acc: 1, same: 1, dur: 44, road: 'sec', mu: .85 }),
+    urg: T('Freinage brutal devant, ACC actif', 'Usage', 'L’ACC ne suffit plus, l’AEB prend le relais, puis l’ACC se met en veille.', 90, [car({ d: 2, v: 90, ev: [{ t: 3, v: 0, a: 7 }, { t: 14, v: 90, a: 2 }] })], { acc: 1, same: 1, dur: 40, road: 'sec', mu: .85 }),
+    cutin: T('Queue de poisson', 'Usage', 'Une voiture plus lente se rabat devant, à moins d’une seconde.', 90, [car({ d: 28, du: 'm', y: 3.5, v: 70, lat: { t: .5, y: 0, dur: 2 } })], { acc: 1, dur: 25, road: 'sec', mu: .85 }),
+    passe: T('Piéton déjà passé', 'Usage', 'Le piéton dégage la voie juste avant : montre l’effet du choix de fin de freinage.', 45, [ped({ d: 5, cross: { side: -1, vy: 7, imp: 96, y0: 5, stop: null } })], { acc: 1, dur: 26, road: 'sec', mu: .85 }),
+    bord: T('Piéton qui s’arrête au bord', 'Usage', 'Aucun danger réel : tout freinage est injustifié.', 50, [ped({ d: 5, cross: { side: -1, vy: 5, imp: 50, y0: 5, stop: .7 } })], { acc: 1, dur: 18, road: 'sec', mu: .85 })
+  };
+  // Vitesse d'impact relative maximale admise (km/h), véhicule en ordre de marche. [vitesse, limite]
+  const LIMITS = {
+    M1: { src: 'R152', car: [[10, 0], [20, 0], [30, 0], [40, 0], [42, 0], [45, 15], [50, 25], [55, 30], [60, 35]], ped: [[20, 0], [30, 0], [40, 0], [42, 0], [45, 15], [50, 25], [55, 30], [60, 35]], aMin: 5 },
+    N1: { src: 'R152', car: [[10, 0], [20, 0], [30, 0], [40, 0], [42, 0], [45, 15], [50, 25], [55, 30], [60, 35]], ped: null, aMin: 5 },
+    N3: { src: 'R131', car: [[10, 0], [20, 0], [30, 0], [40, 0], [50, 0], [60, 0], [70, 0], [80, 28], [90, 42]], ped: [[20, 0], [26, 13], [30, 18], [40, 29], [50, 39], [60, 49]], aMin: 4 }
+  };
+  const defaults = id => ({ ...Object.fromEntries(P.map(p => [p.k, p.def])), ...VEHICLES[id].p });
+  const srcOf = (id, p) => id && VEHICLES[id].p[p.k] !== undefined ? VEHICLES[id].s[p.k] || (p.g === 'veh' ? 'H' : p.src) : id && VEHICLES[id].s[p.k] || p.src;
+  A.labo = { SOURCES, GROUPS, PARAMS: P, VEHICLES, KINDS, ROADS, TESTS, LIMITS, defaults, srcOf };
+  if (typeof module !== 'undefined') module.exports = A;
+})(typeof module !== 'undefined' ? require('../projects') : self.ADAS);

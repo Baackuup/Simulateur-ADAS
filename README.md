@@ -1,15 +1,14 @@
 # ADAS
 
-Six bancs d'essai interactifs d'aide à la conduite, et un simulateur qui les réunit dans une seule voiture.
+Un simulateur d'essais de freinage d'urgence et de régulateur adaptatif, six bancs d'essai interactifs, et un trajet de découverte.
 
-- **Le simulateur** : on coupe une fonction ou on change la météo, et on voit quelle étape du trajet échoue.
+- **[Le simulateur](labo/README.md)** : 53 paramètres avec leur source, 15 essais modifiables, 7 véhicules, courbes synchronisées et comparaison de deux réglages.
 - **Les bancs d'essai** : on règle un système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
+- **[Le trajet découverte](simulateur/README.md)** : pour tous publics, on coupe une fonction et on voit quelle étape échoue.
 
-*English summary: six interactive test benches for driver-assistance functions, plus a simulator that runs them together in one car. Each bench searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
+*English summary: an AEB/ACC test simulator with sourced parameters, an editable scenario library inspired by Euro NCAP, synchronised plots and A/B comparison, plus six interactive test benches for driver-assistance functions. Each bench searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
 
-![Simulateur : évitement d'un obstacle](simulateur/capture.png)
-
-Le fonctionnement et les résultats du simulateur sont décrits dans [son article](simulateur/README.md).
+![Simulateur : freinage brutal devant, deux réglages comparés](labo/capture.png)
 
 ## Projets
 
@@ -51,7 +50,8 @@ L'interface utilise un Web Worker, elle ne s'ouvre donc pas directement en `file
 | `projects/<projet>/model.js` | paramètres, hypothèses et simulation |
 | `projects/<projet>/scene.js` | animation et textes |
 | `projects/<projet>/README.md` | article |
-| `simulateur/` | trajet complet : moteur, dessin, commandes et article |
+| `labo/` | simulateur d'essais : données et sources, moteur, page et article |
+| `simulateur/` | trajet découverte : moteur, dessin, commandes et article |
 | `index.html`, `app.js`, `worker.js`, `style.css` | interface commune |
 | `test/` | vérifications communes, et chaque modèle face à un résultat théorique |
 | `scripts/` | expériences et figures des articles |
@@ -72,7 +72,8 @@ La recherche, les probabilités, l'interface et la ligne de commande s'appliquen
 npm run experiments            # tous les projets, moins d'une minute sur 4 cœurs
 npm run experiments -- acc     # un seul
 npm run figures
-npm run trips                  # statistiques du simulateur
+npm run labo                   # tableaux du simulateur
+npm run trips                  # statistiques du trajet découverte
 ```
 
 Les tirages sont à graine fixe : deux exécutions donnent les mêmes nombres.

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Simulateur ADAS</title>
-<meta name="claude:search" content="Simulateur de conduite assistée vu de dessus : une voiture parcourt six étapes, on coupe une fonction ou on change la météo et on voit ce qui échoue. S’y ajoutent six bancs d’essai : freinage d’urgence, régulateur de distance, maintien de voie, fusion de capteurs, prédiction de piétons, freiner ou éviter. Un algorithme adverse y cherche le scénario le plus banal qui met le système en échec. Bandeau bleu signalisation, scènes animées. Aussi appelé bancs d’essai ADAS, falsification SOTIF, analyse FORM.">
+<meta name="claude:search" content="Simulateur ADAS pour ingénieurs : essais de freinage d’urgence et de régulateur adaptatif inspirés d’Euro NCAP, éditeur d’essai, cinq courbes synchronisées, comparaison de deux réglages, véhicules de la citadine à la semi-remorque, paramètres sourcés et contrôle face aux règlements ONU 152 et 131. S’y ajoutent un trajet de découverte et six bancs d’essai. Bandeau bleu signalisation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -14,6 +14,45 @@
   </div>
 </header>
 
+<div id="labo">
+<section class="band bar"><div class="in">
+  <div class="tools">
+    <label class="f"><span>Essai</span><select id="lTest"></select></label>
+    <label class="f"><span>Vitesse initiale</span><span class="i"><input type="number" id="lV" min="1" max="160" step="1"><em>km/h</em></span></label>
+    <label class="f"><span id="lVehL">Véhicule</span><select id="lVeh"></select></label>
+    <label class="f"><span>Route</span><select id="lRoad"></select></label>
+  </div>
+  <p class="note" id="lDesc"></p>
+</div></section>
+<section class="road" aria-label="Animation de l’essai">
+  <canvas id="lScene" role="img" aria-label="Véhicule testé et autres usagers, vus de dessus"></canvas>
+  <div class="in play"><button id="lPlay">Lecture</button><input id="lSeek" type="range" min="0" max="1000" value="0" aria-label="Instant de l’essai"><output id="lClock">0,00 s</output>
+  <div class="seg" id="lRate" role="group" aria-label="Vitesse de lecture"><button data-v="0.25" aria-pressed="false">×¼</button><button data-v="1" aria-pressed="true">×1</button><button data-v="4" aria-pressed="false">×4</button></div></div>
+</section>
+<section class="band blue2"><div class="in" id="live"></div></section>
+<div class="band"><div class="in">
+  <div class="split">
+    <section id="plots"><h2>Courbes</h2><p class="note">Survole ou touche une courbe pour lire toutes les valeurs au même instant. Pointillés gris : vitesse de la cible. Pointillés fins : accélération demandée.</p>
+      <div class="ch"><h3>États</h3><canvas id="cS" role="img" aria-label="États de l’AEB, de l’ACC et du conducteur"></canvas></div><div class="ch"><h3>Vitesse<output id="cVv"></output></h3><canvas id="cV" role="img" aria-label="Vitesse au cours du temps"></canvas></div><div class="ch"><h3>Accélération<output id="cAv"></output></h3><canvas id="cA" role="img" aria-label="Accélération au cours du temps"></canvas></div><div class="ch"><h3>Jerk<output id="cJv"></output></h3><canvas id="cJ" role="img" aria-label="Jerk au cours du temps"></canvas></div><div class="ch"><h3>TTC<output id="cTv"></output></h3><canvas id="cT" role="img" aria-label="TTC au cours du temps"></canvas></div><div class="ch"><h3>Distance à la cible<output id="cGv"></output></h3><canvas id="cG" role="img" aria-label="Distance à la cible au cours du temps"></canvas></div></section>
+    <aside><h2 id="lWho">Réglages</h2>
+      <label class="sw"><input type="checkbox" role="switch" id="lCmp"><b>Comparer deux réglages</b></label>
+      <div id="lAB" hidden><div class="seg" role="group" aria-label="Réglage modifié"><button id="edA">Modifier A</button><button id="edB">Modifier B</button></div><button id="lCopy">Recopier l’autre</button></div>
+      <div class="row"><button id="lUndo" disabled>Annuler</button><button id="lDef">Valeurs par défaut</button></div>
+      <div id="groups"></div></aside>
+  </div>
+  <div class="cols part"><section><h2>Mesures</h2><div class="scroll"><table><thead><tr id="mHead"></tr></thead><tbody id="mBody"></tbody></table></div></section>
+  <section><h2>Journal</h2><div id="evs"></div></section></div>
+  <section class="part"><h2>Contrôle face au règlement</h2><p id="rTxt"></p>
+    <p class="note">Vitesse d’impact simulée (km/h) selon la vitesse relative, sur piste sèche, sans conducteur, au pire de trois tirages. Limites en ordre de marche : <a id="rSrc" target="_blank" rel="noopener"></a>. Ce contrôle reproduit les tableaux de vitesse, pas la procédure d’homologation.</p>
+    <div class="scroll"><table id="reg"><tbody id="rBody"></tbody></table></div></section>
+  <section class="part"><h2>Modifier l’essai</h2><div class="fg" id="sGen"></div><div id="sAct"></div><button id="sAdd" class="main">Ajouter un usager ou un obstacle</button></section>
+  <section class="part"><h2>Échanger les données</h2><div class="row"><button id="xJson">Copier l’essai et les réglages (JSON)</button><button id="xCsv">Copier les courbes (CSV)</button></div>
+    <details id="xBox"><summary>Importer un JSON</summary><textarea id="xText" rows="7" aria-label="JSON à importer"></textarea><div class="row"><button id="xLoad">Appliquer</button><label class="file">ou choisir un fichier <input type="file" id="xFile" accept=".json,application/json"></label></div></details></section>
+</div></div>
+<footer class="band blue"><div class="in cols">
+  <section><h2>Sources</h2><p id="srcN"></p><ul id="srcs"></ul></section>
+  <section><h2>Limites du modèle</h2><p>Essai en ligne droite : pas de virage, d’évitement par la direction, de roulis ni de transfert de charge. L’adhérence est constante et les freins ne chauffent pas.</p><p>Le système n’a pas de temps de réaction humain. Il a une latence de calcul, des détections à confirmer et des freins qui montent en pression : chacun de ces délais se règle.</p><p>Les autres usagers suivent leur programme et ne réagissent pas. Les cotes du véhicule masquant l’enfant sont simplifiées par rapport à Euro NCAP.</p><p>Les seuils de déclenchement par défaut sont des hypothèses : les constructeurs ne publient pas les leurs. L’outil aide à comparer des réglages, il ne valide pas un système réel.</p></section>
+</div></footer></div>
 <div id="sim">
 <section class="road" aria-label="Trajet simulé">
   <canvas id="road" role="img" aria-label="La voiture bleue sur la route, vue de dessus"></canvas>
@@ -106,5 +145,6 @@
 <script src="projects/prediction/model.js"></script><script src="projects/prediction/scene.js"></script>
 <script src="projects/trajectoire/model.js"></script><script src="projects/trajectoire/scene.js"></script>
 <script src="simulateur/engine.js"></script><script src="simulateur/scene.js"></script><script src="simulateur/page.js"></script>
+<script src="labo/data.js"></script><script src="labo/engine.js"></script><script src="labo/page.js"></script>
 <script src="app.js"></script>
 </body></html>

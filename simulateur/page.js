@@ -1,6 +1,6 @@
 /* Commandes et textes du simulateur. Expose ADAS.simu = { show(bool), state, restore }. */
 {
-const A = window.ADAS, T = A.trip, { fr, rr, at } = A.draw, $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion: reduce)').matches, DEMO = 199;
+const A = window.ADAS, T = A.trip, { fr, rr, at } = A.draw, $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion: reduce)').matches, DEMO = 26;
 const S = { on: { ...T.ON }, weather: 'sec', pace: 1, seed: DEMO, speed: 2 };
 let run = null, t = 0, playing = !still, on = false, W = 0, H = 0, job = 0;
 const cv = $('road'), cx = cv.getContext('2d');
@@ -31,7 +31,7 @@ function many() { // cent trajets tirés au hasard, par petits lots pour garder 
 }
 
 /* --- la chaîne, en phrases --- */
-const MODE = { roule: ['Rouler', 'La voie est libre'], virage: ['Suivre le virage', 'Rester au centre de la voie'], suit: ['Suivre', 'Garder ses distances'], ralentit: ['Céder le passage', 'Un piéton peut traverser'], freine: ['Freiner', 'Un obstacle bloque la voie'], urgence: ['Freiner à fond', 'Le choc est proche'], evite: ['Éviter', 'Trop tard pour freiner, la place est libre'], choc: ['Arrêt', 'Quelque chose a échoué'] };
+const MODE = { roule: ['Rouler', 'La voie est libre'], virage: ['Suivre le virage', 'Rester au centre de la voie'], suit: ['Suivre', 'Garder ses distances'], ralentit: ['Céder le passage', 'Un piéton peut traverser'], freine: ['Freiner', 'Un obstacle bloque la voie'], urgence: ['Freiner à fond', 'Le choc est proche'], evite: ['Éviter', 'Trop tard pour freiner, la place est libre'], veille: ['En attente', 'Le conducteur réarme le régulateur'], choc: ['Arrêt', 'Quelque chose a échoué'] };
 function chain(f) {
   let m = MODE[f.mode]; const near = f.objs.filter(o => o.kind !== 'oncoming' && o.x >= 0 && o.x < 130).sort((a, b) => (b.id === f.why) - (a.id === f.why) || a.x - b.x)[0], ped = f.objs.filter(o => o.kind === 'ped' && o.x > -1 && o.conf).sort((a, b) => a.x - b.x)[0];
   const what = near && { car: 'Une voiture', plate: 'Une plaque au sol', ped: 'Un piéton', crate: 'Un obstacle' }[near.kind], deg = f.del * 57.3;

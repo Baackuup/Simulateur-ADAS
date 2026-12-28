@@ -11,6 +11,7 @@
     "test": "node --test",
     "experiments": "node scripts/experiments.js",
     "figures": "node scripts/figures.js",
-    "trips": "node scripts/trips.js"
+    "trips": "node scripts/trips.js",
+    "labo": "node scripts/labo.js"
   }
 }

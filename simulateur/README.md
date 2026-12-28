@@ -1,4 +1,4 @@
-# Simulateur : six fonctions dans une seule voiture
+# Trajet découverte : six fonctions dans une seule voiture
 
 ![Évitement d'un obstacle, avec la chaîne Voir, Prévoir, Décider, Agir](capture.png)
 
@@ -15,35 +15,39 @@ Une voiture parcourt 1,9 km et rencontre six situations. On peut couper une fonc
 
 Les fonctions de calcul sont appelées directement depuis les projets, sans copie. Le réglage est celui d'origine, sauf le gain sur la vitesse relative du régulateur, porté à 1,2.
 
+Un freinage d'urgence reste verrouillé jusqu'à l'arrêt. Le régulateur attend ensuite 2,5 s que le conducteur le réarme.
+
+Pour régler finement les paramètres et tracer des courbes, voir le [simulateur d'essais](../labo/README.md).
+
 ## Résultats
 
 Étapes réussies sur 1 000 trajets au hasard, en % :
 
 | Condition | Suivre | Virage | Plaque | Piéton qui s'arrête | Piéton qui surgit | Obstacle |
 |---|---|---|---|---|---|---|
-| tout allumé | 100 | 100 | 84 | 65 | 98 | 87 |
-| sans régulateur | 0,1 | 100 | 86 | 66 | 99,5 | 87 |
-| sans maintien de voie | 100 | 0 | 83 | 65 | 99,1 | 86 |
-| sans fusion | 100 | 100 | 85 | 65 | 99,7 | 91 |
+| tout allumé | 100 | 100 | 84 | 65 | 98 | 86 |
+| sans régulateur | 0,1 | 100 | 83 | 63 | 99 | 87 |
+| sans maintien de voie | 100 | 0 | 83 | 65 | 99,1 | 87 |
+| sans fusion | 100 | 100 | 84 | 65 | 99,9 | 90 |
 | sans prédiction | 100 | 100 | 84 | 100 | 45 | 87 |
-| sans freinage d’urgence | 100 | 100 | 85 | 66 | 13 | 84 |
-| sans évitement | 100 | 100 | 84 | 65 | 98 | 45 |
-| tout éteint | 0,2 | 0 | 84 | 100 | 1 | 0 |
-| pluie | 100 | 100 | 88 | 65 | 53 | 83 |
-| brouillard | 100 | 100 | 92 | 79 | 93 | 31 |
-| brouillard sans fusion | 100 | 100 | 95 | 85 | 96 | 16 |
-| allure -20 % | 100 | 100 | 87 | 73 | 99,8 | 100 |
+| sans freinage d’urgence | 100 | 100 | 84 | 66 | 12 | 84 |
+| sans évitement | 100 | 100 | 84 | 65 | 98 | 46 |
+| tout éteint | 0,2 | 0 | 84 | 100 | 1,1 | 0 |
+| pluie | 100 | 100 | 88 | 65 | 54 | 83 |
+| brouillard | 100 | 100 | 92 | 79 | 93 | 33 |
+| brouillard sans fusion | 100 | 100 | 95 | 85 | 97 | 18 |
+| allure -20 % | 100 | 100 | 86 | 73 | 99,8 | 99,9 |
 | allure +20 % | 100 | 100 | 86 | 61 | 91 | 26 |
 
-- **La vitesse domine.** Rouler 20 % plus vite fait passer l'obstacle de 87 à 26 % de réussite. Rouler 20 % moins vite le fait passer à 100 %.
+- **La vitesse domine.** Rouler 20 % plus vite fait passer l'obstacle de 86 à 26 % de réussite. Rouler 20 % moins vite le fait passer à 99,9 %.
 - **La prédiction a un prix.** Sans elle, plus aucun freinage inutile devant le piéton qui s'arrête, mais plus d'un piéton sur deux est heurté lorsqu'il surgit.
-- **La fusion sert surtout dans le brouillard.** Par temps sec, la couper ne change presque rien. Dans le brouillard, la réussite face à l'obstacle tombe de 31 à 16 %.
+- **La fusion sert surtout dans le brouillard.** Par temps sec, la couper ne change presque rien. Dans le brouillard, la réussite face à l'obstacle tombe de 33 à 18 %.
 
 Une étape est « imparfaite » si la voiture freine pour rien ou frôle le problème, « ratée » en cas de choc ou de sortie de voie.
 
 ## Le trajet de démonstration
 
-La page s'ouvre sur la graine 199, **choisie** parmi 400 parce que chaque fonction coupée y fait échouer son étape. Elle illustre, elle ne prouve rien : seules les statistiques décrivent le comportement général.
+La page s'ouvre sur la graine 26, **choisie** parmi 400 parce que chaque fonction coupée y fait échouer son étape. Elle illustre, elle ne prouve rien : seules les statistiques décrivent le comportement général.
 
 ## Limites
 
