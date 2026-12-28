@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Point de rupture</title>
+<meta name="claude:search" content="Simulateur interactif de freinage d'urgence autonome (AEB) piéton. On règle le système, puis un algorithme adverse cherche le scénario le plus banal qui le met en échec, choc ou freinage fantôme, et le rejoue vu de dessus. Bandeau bleu signalisation, scène de rue animée, nuage de compromis. Aussi appelé banc d'essai ADAS, falsification SOTIF, analyse FORM.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="band blue">
+  <div class="in head">
+    <div><h1>Point de rupture</h1>
+    <p>Règle un freinage d’urgence. Un adversaire cherche la situation la plus banale qui le met en échec.</p></div>
+    <div class="seg" role="group" aria-label="Type d’échec">
+      <button id="k-hit" aria-pressed="true">Choc</button><button id="k-ghost" aria-pressed="false">Freinage fantôme</button>
+    </div>
+  </div>
+</header>
+
+<section class="road" aria-label="Relecture du scénario">
+  <canvas id="scene" role="img" aria-label="Vue de dessus : voiture, véhicules garés et piéton"></canvas>
+  <div class="in play">
+    <button id="play" aria-label="Lecture ou pause">Pause</button>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position dans la relecture">
+    <output id="clock">0,00 s</output>
+  </div>
+</section>
+
+<section class="band blue2"><div class="in verdict" aria-live="polite">
+  <div class="big"><b id="beta">…</b><span id="betaTxt">Recherche du point de rupture</span></div>
+  <div class="big"><b id="prob">…</b><span id="probTxt">&nbsp;</span></div>
+  <p id="story"></p>
+</div></section>
+
+<main class="band"><div class="in cols">
+  <section>
+    <h2>Le système</h2>
+    <div class="row"><button id="undo" disabled>Annuler</button><button id="reset">Réglage d’origine</button><button id="copy">Copier en JSON</button></div>
+    <h3>Logiciel</h3><div id="soft"></div>
+    <h3>Matériel</h3><div id="hard"></div>
+  </section>
+  <section>
+    <h2>Ce qui rend ce scénario inhabituel</h2>
+    <p class="note">Écart à la situation moyenne, en écarts-types. Des barres courtes partout : l’échec est ordinaire.</p>
+    <div id="dev"></div>
+  </section>
+</div>
+
+<div class="in part">
+  <h2>Le compromis à matériel constant</h2>
+  <p class="note">Chaque point est un autre réglage logiciel de ta voiture. En bas à gauche, moins de chocs et moins de freinages fantômes. Les points pleins sont les meilleurs compromis trouvés : clique pour en essayer un. Chaque point repose sur 1 200 simulations, donc deux points voisins peuvent être à égalité.</p>
+  <div class="row"><button id="explore" class="main">Explorer 160 réglages</button><span id="prog" role="status"></span></div>
+  <svg id="cloud" role="group" aria-label="Nuage des réglages : chocs en abscisse, freinages fantômes en ordonnée"></svg>
+  <details id="tabd" hidden><summary>Voir les meilleurs compromis en tableau</summary><div class="scroll"><table><thead><tr><th>Chocs</th><th>Fantômes</th><th>TTC</th><th>Images</th><th>Marge</th></tr></thead><tbody id="tab"></tbody></table></div></details>
+</div>
+
+<div class="in part">
+  <details id="oddd"><summary>Modifier les hypothèses de circulation</summary>
+  <p class="note">Ces moyennes et écarts-types sont des ordres de grandeur que j’ai choisis, pas des mesures. Toutes les probabilités en dépendent : remplace-les par tes données.</p>
+  <div class="scroll"><table><thead><tr><th>Paramètre</th><th>Moyenne</th><th>Écart-type</th></tr></thead><tbody id="odd"></tbody></table></div>
+  <div class="row"><button id="oddreset">Hypothèses d’origine</button></div></details>
+</div>
+</main>
+
+<footer class="band blue"><div class="in cols">
+  <section><h2>Comment ça marche</h2>
+  <p>Chaque scénario est un point dans un espace où la distance au centre mesure sa rareté. L’adversaire cherche l’échec le plus proche du centre : c’est le point de conception de la méthode FORM, utilisée en fiabilité des structures. Sa distance β s’exprime en écarts-types.</p>
+  <p>La probabilité ne vient pas de β. Elle est estimée à part, par 4 000 simulations dont la moitié est tirée autour du point de rupture.</p></section>
+  <section><h2>Ce que ça ne prouve pas</h2>
+  <p>Le modèle est volontairement simple : une voiture en ligne droite, un seul piéton, un conducteur qui ne réagit pas, un freinage qui ne se relâche jamais, des paramètres indépendants. Les chocs latéraux sont ignorés.</p>
+  <p>Les probabilités valent « sachant qu’un piéton surgit », pas par kilomètre. L’outil aide à raisonner sur un réglage. Il ne valide pas un système réel.</p></section>
+</div></footer>
+<div id="tip" role="tooltip" hidden></div>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>

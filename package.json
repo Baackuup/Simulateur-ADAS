@@ -1,0 +1,15 @@
+{
+  "name": "point-de-rupture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Recherche du scénario d'échec le plus probable d'un freinage d'urgence piéton",
+  "license": "MIT",
+  "main": "engine.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "python3 -m http.server",
+    "test": "node --test",
+    "experiments": "node scripts/experiments.js",
+    "figures": "node scripts/figures.js"
+  }
+}

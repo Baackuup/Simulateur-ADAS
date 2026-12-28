@@ -1,0 +1,30 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1526);--ink:light-dark(#10182a,#eef2fa);--mut:light-dark(#525c70,#a9b4c8);--line:light-dark(#d5dae4,#2b3850);--blue:light-dark(#0a48a8,#0b3f91);--blue2:light-dark(#083a88,#082f6d);--mark:light-dark(#0a48a8,#6ea4ff);--red:light-dark(#d3132b,#ff5a68);--soft:light-dark(#eef2f9,#15213a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}.in{max-width:1240px;margin-inline:auto}
+.blue{background:var(--blue);color:#fff}.blue2{background:var(--blue2);color:#fff;padding-block:18px}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 6px}h2{font-size:24px;line-height:1.2;margin:0 0 10px}h3{font-size:17px;margin:20px 0 4px}
+p{margin:0 0 12px;max-width:68ch}header p{margin:0}
+header.band{padding-block:20px}
+.head{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:end}
+button{font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;min-height:44px;padding:8px 16px;border:2px solid var(--mark);border-radius:6px;background:transparent;color:var(--mark);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.blue button{border-color:#fff;color:#fff}.seg{display:flex}.seg button{border-radius:6px 0 0 6px}.seg button+button{border-radius:0 6px 6px 0;border-left:0}.blue button[aria-pressed=true]{background:#fff;color:#0a48a8}
+.road{background:#3b4048;color:#fff}.road canvas{display:block;width:100%;height:clamp(250px,42vh,420px)}
+.play{display:flex;gap:14px;align-items:center;padding:8px max(4vw,16px)}.play button{border-color:#fff;color:#fff;min-width:96px}.play input{flex:1;accent-color:#fff}output{font-variant-numeric:tabular-nums}
+.verdict{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:12px 44px;align-items:center}.big b{display:block;font-size:44px;line-height:1.05;font-weight:800;white-space:nowrap}.big span{font-size:15px;display:block;max-width:27ch}.verdict p{margin:0}
+.busy .big b{opacity:.45}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 56px}.part{margin-top:44px}
+.note{color:var(--mut);font-size:16px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:6px 0}.ctl input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--mark)}.ctl b,td{font-variant-numeric:tabular-nums}
+.d{padding:9px 0;border-top:1px solid var(--line)}.d div:first-child{display:flex;justify-content:space-between;gap:12px}.d small{font-size:14px;color:var(--mut)}
+.ax{position:relative;height:14px;margin-top:5px;background:var(--soft)}.ax i{position:absolute;top:0;height:100%;background:var(--mark)}.ax i.r{border-radius:0 4px 4px 0}.ax i.l{border-radius:4px 0 0 4px}.ax u{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+#cloud{display:block;width:100%;height:440px;overflow:visible}#cloud text{fill:var(--mut);font-size:14px}#cloud .me{fill:var(--ink);font-weight:800;font-size:16px}#cloud .pt{cursor:pointer}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}td input{width:86px;height:44px;font:16px Overpass,sans-serif;padding:0 8px;border:1px solid var(--mut);border-radius:5px;background:var(--bg);color:var(--ink)}
+summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--mark)}.scroll{overflow-x:auto;margin-bottom:12px}
+footer{margin-top:20px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:6px;font-size:14px;max-width:240px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.verdict{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}.verdict p{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:15px}.big b{font-size:36px}td input{width:74px}#cloud{height:360px}}
