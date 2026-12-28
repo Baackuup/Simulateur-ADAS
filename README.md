@@ -1,85 +1,78 @@
-# Point de rupture
+# ADAS
 
-[![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+Six bancs d'essai interactifs d'aide à la conduite. Pour chacun, on règle le système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
 
-Banc d'essai d'un freinage d'urgence autonome (AEB) face à un piéton masqué. On règle le système, puis une recherche adverse trouve le scénario le plus probable qui le met en échec, par choc ou par freinage fantôme, et le rejoue.
+*English summary: six interactive test benches for driver-assistance functions. Each one searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
 
-*English summary: an interactive test bench for pedestrian automatic emergency braking. It searches for the most likely failing scenario (FORM design point), then estimates failure probability by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
+![Vue de dessus d'un freinage d'urgence au point de rupture](projects/aeb/capture.png)
 
-![Vue de dessus d'un choc au point de rupture, avec sa distance et sa probabilité](docs/capture.png)
+## Projets
 
-La méthode, les résultats et leurs limites sont détaillés dans [l'article technique](docs/article.md).
+| Projet | Échecs opposés | Ce qu'on y apprend |
+|---|---|---|
+| [Freinage d'urgence](projects/aeb/README.md) | choc, freinage fantôme | Au-delà de 1,8 s, freiner plus tôt n'évite plus de chocs |
+| [Régulateur de distance](projects/acc/README.md) | bouchon fantôme, queue de poisson | Mieux réagir à la vitesse permet de rouler plus près |
+| [Maintien de voie](projects/voie/README.md) | sortie de voie, louvoiement | La sortie survient bien avant la limite d'adhérence |
+| [Fusion de capteurs](projects/fusion/README.md) | obstacle manqué, fausse détection | Une erreur qui dure pèse plus que deux erreurs simultanées |
+| [Prédiction de piétons](projects/prediction/README.md) | traversée surprise, fausse alerte | La position seule ne suffit pas à lire une intention |
+| [Freiner ou éviter](projects/trajectoire/README.md) | choc, croisement dangereux | Supposer trop peu d'adhérence augmente les chocs |
+
+Ces conclusions valent dans des modèles simplifiés, avec des hypothèses choisies à la main. La méthode est détaillée dans [l'article sur le freinage d'urgence](projects/aeb/README.md#la-méthode).
 
 ## Démarrer
 
-Aucune installation : il faut Python 3 (ou tout autre serveur statique) pour l'interface, et Node.js 20 ou plus pour la ligne de commande et les tests.
+Aucune installation : il faut Python 3 (ou un autre serveur statique) pour l'interface, et Node.js 20 ou plus pour la ligne de commande et les tests.
 
 ```sh
-python3 -m http.server      # interface : http://localhost:8000
-node cli.js                 # analyse du réglage par défaut
+python3 -m http.server                    # interface : http://localhost:8000
+node cli.js                               # liste des projets et de leurs paramètres
+node cli.js aeb --ttc 1.6 --lag 0.2       # analyse d'un réglage
+node cli.js acc --odd odd.json --json     # autres hypothèses, sortie JSON
 npm test
 ```
 
-L'interface utilise un Web Worker, elle ne s'ouvre donc pas directement en `file://`.
-
-## Ligne de commande
-
-```sh
-node cli.js --ttc 1.6 --lag 0.2 --json
-node cli.js --odd odd.json
-```
-
-| Option | Rôle | Défaut |
-|---|---|---|
-| `--ttc` | seuil de déclenchement, temps avant collision (s) | 1,4 |
-| `--conf` | images de confirmation, à 20 Hz | 4 |
-| `--margin` | marge latérale du couloir surveillé (m) | 0,3 |
-| `--range` | portée du capteur (m) | 70 |
-| `--ang` | bruit angulaire, 1 σ (°) | 0,5 |
-| `--lag` | montée en pression des freins (s) | 0,35 |
-| `--amax` | décélération maximale (m/s²) | 9 |
-| `--odd` | fichier JSON qui surcharge les hypothèses de circulation | |
-| `--json` | sortie JSON | |
-
-Exemple de fichier `odd.json` (moyenne `mu`, écart-type `sd`, bornes `lo` et `hi`) :
+L'interface utilise un Web Worker, elle ne s'ouvre donc pas directement en `file://`. Le fichier `odd.json` remplace tout ou partie des hypothèses (moyenne `mu`, écart-type `sd`, bornes `lo` et `hi`) :
 
 ```json
-{ "v0": { "mu": 32, "sd": 5 }, "gap": { "mu": 5 } }
+{ "v0": { "mu": 80, "sd": 5 } }
 ```
-
-Les paramètres disponibles sont décrits par la constante `ODD` de [`engine.js`](engine.js).
 
 ## Organisation
 
-| Fichier | Contenu |
+| Chemin | Contenu |
 |---|---|
-| `engine.js` | simulation, suivi de Kalman, recherche adverse, estimation des probabilités |
-| `index.html`, `style.css`, `app.js`, `worker.js` | interface |
-| `cli.js` | ligne de commande |
-| `test/` | tests |
-| `scripts/` | expériences et figures de l'article |
+| `core/core.js` | hasard, filtre de Kalman, recherche adverse, estimation des probabilités |
+| `core/draw.js` | primitives de dessin |
+| `projects/<projet>/model.js` | paramètres, hypothèses et simulation |
+| `projects/<projet>/scene.js` | animation et textes |
+| `projects/<projet>/README.md` | article |
+| `index.html`, `app.js`, `worker.js`, `style.css` | interface commune |
+| `test/` | vérifications communes, et chaque modèle face à un résultat théorique |
+| `scripts/` | expériences et figures des articles |
 
-`attack()` accepte n'importe quel critère d'échec par `opt.fail(z)`, où `z` est un vecteur de variables normales centrées réduites :
+## Ajouter un projet
+
+Un modèle déclare ses paramètres (`system`), ses hypothèses (`odd`), deux types d'échec (`kinds`) et une fonction :
 
 ```js
-const E = require('./engine.js');
-E.attack('hit', E.DEFAULT_SYS, E.ODD, { fail: z => z[0] - z[2] > 3 }).beta; // ≈ 2,12
+simulate(kind, scenario, sys, seed, trace) // -> { fail, tEnd, log }
 ```
+
+La recherche, les probabilités, l'interface et la ligne de commande s'appliquent sans autre code. Il reste à écrire la scène et à ajouter le projet à `projects/index.js`, `worker.js` et `index.html`.
 
 ## Reproduire les résultats
 
 ```sh
-npm run experiments   # écrit docs/results.json, environ 10 s sur 4 cœurs
-npm run figures       # écrit docs/*.svg
+npm run experiments            # tous les projets, moins d'une minute sur 4 cœurs
+npm run experiments -- acc     # un seul
+npm run figures
 ```
 
 Les tirages sont à graine fixe : deux exécutions donnent les mêmes nombres.
 
 ## Limites
 
-- Les hypothèses de circulation sont des ordres de grandeur choisis à la main, pas des mesures. Toutes les probabilités en dépendent.
-- Le modèle se limite à une voiture en ligne droite, un piéton et un conducteur passif. Les chocs latéraux sont ignorés et le freinage ne se relâche jamais.
-- Ce projet ne valide pas un système réel et ne doit pas servir à une décision de sécurité.
+Ce dépôt aide à raisonner sur des réglages. Il ne valide aucun système réel et ne doit pas servir à une décision de sécurité. Les limites propres à chaque modèle figurent dans son article.
 
 ## Licence
 

@@ -1,10 +1,10 @@
 {
-  "name": "point-de-rupture",
-  "version": "1.0.0",
+  "name": "adas",
+  "version": "2.0.0",
   "private": true,
-  "description": "Recherche du scénario d'échec le plus probable d'un freinage d'urgence piéton",
+  "description": "Bancs d’essai interactifs d’aide à la conduite, avec recherche du scénario d’échec le plus plausible",
   "license": "MIT",
-  "main": "engine.js",
+  "main": "projects/index.js",
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "python3 -m http.server",

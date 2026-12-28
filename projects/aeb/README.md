@@ -1,4 +1,6 @@
-# Chercher l'échec le plus banal d'un freinage d'urgence
+# Freinage d'urgence : chercher l'échec le plus banal
+
+![Vue de dessus au point de rupture](capture.png)
 
 Un freinage d'urgence autonome (AEB) peut échouer de deux façons : ne pas éviter un choc, ou freiner à fond pour rien. Une moyenne sur des milliers de scénarios mesure ces échecs, mais n'explique pas comment ils arrivent. Cet article décrit une approche complémentaire : chercher, parmi tous les scénarios qui échouent, celui qui a le plus de chances de se produire.
 
@@ -51,7 +53,9 @@ $$\beta = \min \lVert \mathbf{z} \rVert \quad \text{tel que le système échoue 
 
 C'est le point de conception de la méthode FORM, issue de la fiabilité des structures [3]. Si la frontière d'échec était plane, la probabilité d'échec vaudrait exactement Φ(−β).
 
-La simulation n'est pas dérivable. La recherche commence donc par environ 700 tirages élargis, puis affine trois points de départ par marche aléatoire, en n'acceptant que des échecs plus proches de l'origine. Comme le capteur est bruité, un scénario compte comme un échec si la majorité de 15 tirages de bruit échoue. L'ensemble demande environ 1 400 évaluations de scénario.
+La simulation n'est pas dérivable. La recherche commence donc par environ 700 tirages élargis, puis affine trois points de départ par marche aléatoire, en n'acceptant que des échecs plus proches de l'origine. Comme le capteur est bruité, un scénario compte comme un échec si la majorité de 15 tirages de bruit échoue, puis si la majorité de 101 autres tirages le confirme. L'ensemble demande environ 1 400 évaluations de scénario.
+
+La confirmation n'est pas un détail. Sans elle, la recherche retient des scénarios chanceux sur les 15 premiers tirages : avec un bruit neuf, le point de rupture du cas fantôme n'échouait que 26 fois sur 100. Avec elle, ce taux est de 47 à 53 % dans les deux cas.
 
 ### Estimer la probabilité
 
@@ -60,27 +64,27 @@ La simulation n'est pas dérivable. La recherche commence donc par environ 700 t
 ### Vérifier
 
 - Sur un problème linéaire dont la solution est connue (β = 2,5), la recherche retrouve la distance à 0,06 près.
-- Avec dix graines de recherche différentes, β varie de 1,34 à 1,35 pour le choc et de 0,92 à 0,95 pour le fantôme.
+- Avec dix graines de recherche différentes, β varie de 1,34 à 1,35 pour le choc et de 0,98 à 0,99 pour le fantôme.
 - Sur 300 répétitions, les intervalles à 95 % contiennent la moyenne des estimations dans 96 à 97 % des cas.
 
 Le tableau compare les trois estimations au Monte-Carlo direct (20 000 tirages, 100 000 pour la dernière ligne). Les intervalles sont à 95 %.
 
 | Cas | β | Φ(−β) | Importance (4 000) | Monte-Carlo |
 |---|---|---|---|---|
-| Origine, choc | 1,34 | 8,9 % | 9,0 ± 0,6 % | 8,8 ± 0,4 % |
-| Origine, fantôme | 0,92 | 17,8 % | 14,8 ± 0,8 % | 13,9 ± 0,5 % |
-| Seuil 1,0 s, fantôme | 1,72 | 4,3 % | 3,5 ± 0,3 % | 3,2 ± 0,2 % |
-| Seuil 1,8 s, choc | 1,60 | 5,5 % | 4,4 ± 0,3 % | 4,3 ± 0,3 % |
-| Seuil 1,8 s, fantôme | 0,19 | 42,6 % | 28,6 ± 1,3 % | 28,1 ± 0,6 % |
-| 32 km/h, seuil 1,6 s, freins 0,2 s, choc | 2,63 | 0,43 % | 0,34 ± 0,04 % | 0,36 ± 0,04 % |
+| Origine, choc | 1,35 | 8,8 % | 9,0 ± 0,6 % | 8,8 ± 0,4 % |
+| Origine, fantôme | 0,98 | 16,4 % | 14,5 ± 0,8 % | 13,9 ± 0,5 % |
+| Seuil 1,0 s, fantôme | 1,83 | 3,4 % | 3,6 ± 0,3 % | 3,2 ± 0,2 % |
+| Seuil 1,8 s, choc | 1,67 | 4,7 % | 4,2 ± 0,3 % | 4,3 ± 0,3 % |
+| Seuil 1,8 s, fantôme | 0,47 | 32,0 % | 28,8 ± 1,2 % | 28,1 ± 0,6 % |
+| 32 km/h, seuil 1,6 s, freins 0,2 s, choc | 2,70 | 0,34 % | 0,35 ± 0,04 % | 0,36 ± 0,04 % |
 
-L'échantillonnage d'importance concorde avec le Monte-Carlo. Sur l'événement rare de la dernière ligne, il atteint la même précision avec 25 fois moins de tirages, hors coût de la recherche. Φ(−β), en revanche, surestime nettement certains cas : la frontière d'échec n'est pas plane. Il ne faut pas lire β comme une probabilité.
+L'échantillonnage d'importance concorde avec le Monte-Carlo. Sur l'événement rare de la dernière ligne, il atteint la même précision avec 25 fois moins de tirages, hors coût de la recherche. Φ(−β) reste proche ici, mais surestime les cas fantômes : la frontière d'échec n'est pas plane. Dans [Freiner ou éviter](../trajectoire/README.md), l'écart dépasse un facteur 20. Il ne faut donc pas lire β comme une probabilité.
 
 ## Résultats
 
 ### Le point de rupture est presque ordinaire
 
-Pour le réglage d'origine (seuil 1,4 s, montée en pression 0,35 s), l'échec le plus plausible se trouve à 1,34 écart-type. Il suffit de 49 km/h au lieu de 42 et d'une adhérence de 0,68 au lieu de 0,80. Les quatre autres paramètres restent à moins de 0,25 écart-type de leur moyenne.
+Pour le réglage d'origine (seuil 1,4 s, montée en pression 0,35 s), l'échec le plus plausible se trouve à 1,35 écart-type. Il suffit de 49 km/h au lieu de 42 et d'une adhérence de 0,69 au lieu de 0,80. Les quatre autres paramètres restent à moins de 0,25 écart-type de leur moyenne.
 
 Le scénario désigne donc la cause : ce n'est ni la perception ni le masquage, mais la distance d'arrêt.
 
@@ -106,7 +110,7 @@ Cette constance découle du modèle : un fantôme est compté dès la décision 
 - **Les paramètres sont supposés indépendants.** En réalité, la pluie dégrade à la fois l'adhérence et la perception, ce qui rapprocherait sans doute le point de rupture.
 - **Les probabilités sont conditionnelles.** Elles valent sachant qu'un piéton approche, pas par kilomètre parcouru.
 - **La physique est minimale.** Ni choc latéral, ni réaction du conducteur, ni relâchement du freinage. Un système réel annulerait une partie des fantômes.
-- **β dépend du bruit simulé.** Avec un autre générateur aléatoire, donc 15 autres tirages de bruit, β est passé de 1,02 à 0,92 pour le fantôme. La dispersion entre graines de recherche ne montre pas cet effet.
+- **β dépend un peu du bruit simulé.** Même confirmé, un point de rupture reste choisi sur un nombre fini de tirages, ce qui tend à sous-estimer β.
 - **Rien ne garantit l'optimum global.** La recherche peut manquer une zone d'échec isolée. Le mélange défensif en limite l'effet sur la probabilité, pas sur β.
 
 ## Prolongements
@@ -116,7 +120,7 @@ Le plus utile serait de remplacer les hypothèses par des distributions mesurée
 ## Reproduire
 
 ```sh
-npm run experiments && npm run figures
+npm run experiments -- aeb && npm run figures
 ```
 
 Les valeurs brutes sont dans [`results.json`](results.json). La vérification des intervalles sur 300 répétitions n'est pas incluse dans ce script ; une version réduite figure dans les tests.
