@@ -23,3 +23,16 @@ test('décélération jamais au-dessus du plafond, pour chaque véhicule et chaq
 test('même graine, même essai', () => assert.deepEqual(L.run(D, T.cpnco), L.run(D, T.cpnco)));
 test('réglages par défaut : limites de vitesse des règlements 152 et 131 respectées, et contrôle sensible', () => { for (const v in L.VEHICLES) { const r = L.regulation(L.defaults(v), L.VEHICLES[v].cat); for (const [q, m, x] of [r.fixe, r.mobile, r.pieton].filter(Boolean).flat()) assert.ok(x <= m, `${v} ${q} : ${x} > ${m}`); } const bad = L.regulation({ ...D, ttcP: 0.5, ttcF: 0.4 }, 'M1'); assert.ok(bad.fixe.some(([, m, x]) => x > m)); });
 test('chaque paramètre a une source connue et un défaut dans sa plage', () => { for (const v in L.VEHICLES) { const p = L.defaults(v); for (const q of L.PARAMS) { assert.ok(L.SOURCES[L.srcOf(v, q)], q.k); assert.ok(p[q.k] >= q.min && p[q.k] <= q.max, `${v} ${q.k}`); } } });
+
+/* face aux mesures et nouvelle physique */
+const C = L.defaults('compacte'), adac = m => L.stopping({ ...C, m, fb: m * 0.0135 }, 1.17, 100).dv;
+test('100 à 0 km/h sur sec : à moins de 2,5 m des trois mesures ADAC', () => { for (const [n, m, d] of L.ADAC) near(adac(m), d, 2.5, n); });
+test('80 à 0 km/h : mouillé vers 31 à 34 m (ADAC), semi-remorque vers 41 m (DEKRA)', () => { near(L.stopping(C, 0.8, 80).dv, 32.5, 1.6); near(L.stopping(L.defaults('semi'), 1.17, 80).dv, 41, 2); });
+test('ABS : le glissement oscille sous le blocage des roues, et reste nul sans appel de freinage', () => { const r = L.run(D, T.ccrs), l = r.log.filter(q => q.aeb === 3 && q.v > 5), s = l.map(q => q.s); assert.ok(l.some(q => q.abs) && Math.max(...s) < 0.45 && Math.max(...s) > 0.06, String(Math.max(...s))); });
+test('tangage : la caisse plonge au freinage puis revient', () => { const r = L.run(D, T.ccrs); assert.ok(Math.max(...r.log.map(l => l.th)) > 0.7); near(end(r).th, 0, 0.1); });
+test('AAA 2022 : 48 km/h calé à moins de 4 km/h, et les deux ordres de grandeur prédits à 64 km/h', () => { const q = L.aaa(); for (const c of q) assert.ok(Math.abs(c.runs[0].hit - c.runs[0].sim.hit) < 4, c.n); const x = n => q.find(c => c.n.includes(n)).runs[1].sim.hit; near(x('Explorer'), 13.2, 4); assert.equal(x('CR-V'), 0); });
+test('cible qui freine : en tenir compte évite des chocs', () => { const n = e => L.repeat({ ...D, etc: e }, T.ccrb).front; assert.ok(n(1) === 0 && n(0) > 5, `${n(1)} ${n(0)}`); });
+test('ACC : s’arrête à distance derrière la file, sans AEB', () => { const r = L.run(D, T.sgl), z = r.log.find(l => l.v < 0.02); assert.ok(z.gap > 2 && z.gap < 6, String(z.gap)); assert.ok(r.log.every(l => l.aeb < 2)); });
+test('suiveur : trop près, il percute ; à 2,2 s, non', () => { const n = rear => L.repeat(D, { ...T.ccrs, rear }).back; assert.ok(n(0.5) > 20 && n(2.2) === 0); });
+test('météo : jamais mieux par neige que par temps clair', () => { const an = { ...T.cpna25, v: 60, vset: 60 }; assert.ok(L.repeat(D, { ...an, wx: 'neige', mu: 0.2 }).front > L.repeat(D, an).front); });
+test('30 passages : même graine, même résultat', () => assert.deepEqual(L.repeat(D, T.cpnco), L.repeat(D, T.cpnco)));
