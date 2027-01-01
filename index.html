@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Simulateur ADAS</title>
-<meta name="claude:search" content="Simulateur ADAS pour ingénieurs : essais de freinage d’urgence et de régulateur adaptatif inspirés d’Euro NCAP, virages, maintien de voie et évitement, éditeur d’essai, vue 3D avec météo et nuit, courbes synchronisées, comparaison de deux réglages, véhicules de la citadine à la semi-remorque, paramètres sourcés et contrôle face aux règlements ONU 152 et 131. S’y ajoutent un trajet de découverte et six bancs d’essai. Bandeau bleu signalisation.">
+<meta name="claude:search" content="Simulateur ADAS pour ingénieurs : essais de freinage d’urgence et de régulateur adaptatif inspirés d’Euro NCAP, virages, maintien de voie et évitement, balayage de paramètres, éditeur d’essai, vue 3D avec météo et nuit, courbes synchronisées, comparaison de deux réglages, véhicules de la citadine à la semi-remorque, paramètres sourcés et contrôle face aux règlements ONU 152 et 131. S’y ajoutent un trajet de découverte et six bancs d’essai. Bandeau bleu signalisation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -45,6 +45,13 @@
   </div>
   <div class="cols part"><section><h2>Mesures</h2><div id="rep"></div><p class="note">30 passages, avec la dispersion d’un essai à l’autre : seuils, adhérence, conducteur, bruit des capteurs.</p><div class="scroll"><table><thead><tr id="mHead"></tr></thead><tbody id="mBody"></tbody></table></div></section>
   <section><h2>Journal</h2><div id="evs"></div></section></div>
+  <section class="part" id="sweep"><h2>Balayage de paramètres</h2><p class="lead">Chaque point rejoue l’essai affiché avec d’autres valeurs, pour voir où le système bascule de la réussite à l’échec.</p>
+    <div class="row" id="swEx"><button data-x="sc.v" data-y="ttcF">Vitesse et seuil de freinage</button><button data-x="sc.v" data-y="sc.mu">Vitesse et adhérence</button><button data-x="sc.v" data-y="lat">Vitesse et latence</button><button data-x="sc.v" data-y="sc.cR">Vitesse et rayon du virage</button></div>
+    <div id="swAx"></div><div class="row"><button id="swGo" class="main">Lancer le balayage</button><span id="swTxt" role="status"></span></div>
+    <div id="swBox" hidden><label class="f sm"><span>Afficher</span><select id="swM"></select></label>
+      <div id="swMap" class="scroll"><p id="swYn"></p><div id="swGrid"></div><p id="swXn"></p></div><canvas id="swC" role="img" aria-label="Résultat selon la valeur du paramètre" hidden></canvas>
+      <div id="swLeg"></div><p id="swInfo"></p><button id="swCsv">Copier les résultats (CSV)</button></div>
+    <p class="note">Échec : choc, choc arrière du suiveur, sortie de route, renversement, ou ligne franchie sans évitement. <b>Une carte sans échec ne suffit pas :</b> freiner plus tôt évite des chocs, mais fait aussi freiner pour rien. Refais le balayage sur « Piéton qui s’arrête au bord » en affichant les freinages maximaux, tous injustifiés dans cet essai. Avec 10 passages, un point sans échec peut encore échouer jusqu’à 28 fois sur 100.</p></section>
   <section class="part"><h2>Contrôle face au règlement</h2><p id="rTxt"></p>
     <p class="note">Vitesse d’impact simulée (km/h) selon la vitesse relative, sur piste sèche, sans conducteur, au pire de trois tirages. Limites en ordre de marche : <a id="rSrc" target="_blank" rel="noopener"></a>. Ce contrôle reproduit les tableaux de vitesse, pas la procédure d’homologation.</p>
     <div class="scroll"><table id="reg"><tbody id="rBody"></tbody></table></div></section>
@@ -155,6 +162,6 @@
 <script src="projects/prediction/model.js"></script><script src="projects/prediction/scene.js"></script>
 <script src="projects/trajectoire/model.js"></script><script src="projects/trajectoire/scene.js"></script>
 <script src="simulateur/engine.js"></script><script src="simulateur/scene.js"></script><script src="simulateur/page.js"></script>
-<script src="vendor/three.min.js"></script><script src="labo/view3d.js"></script><script src="labo/data.js"></script><script src="labo/vehicle.js"></script><script src="labo/engine.js"></script><script src="labo/page.js"></script>
+<script src="vendor/three.min.js"></script><script src="labo/view3d.js"></script><script src="labo/data.js"></script><script src="labo/vehicle.js"></script><script src="labo/engine.js"></script><script src="labo/sweep.js"></script><script src="labo/page.js"></script>
 <script src="app.js"></script>
 </body></html>

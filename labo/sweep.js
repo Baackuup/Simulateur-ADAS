@@ -1,0 +1,85 @@
+/* Balayage d'un ou deux paramètres : carte des échecs, ou courbe si un seul axe. Les calculs se répartissent sur plusieurs fils. */
+{
+const A = window.ADAS, L = A.labo, D = A.draw, { fr } = D, $ = i => document.getElementById(i), PB = Object.fromEntries(L.PARAMS.map(p => [p.k, p]));
+const RES = { rapide: [13, 9, 25], fin: [21, 15, 41] }, PASS = [1, 10, 30];
+const MES = { fail: ['Échecs', '%', r => r.fail / r.n * 100], med: ['Vitesse d’impact médiane', 'km/h', r => r.med], brake: ['Freinages maximaux déclenchés', '%', r => r.brake / r.n * 100], gap: ['Distance minimale médiane', 'm', r => r.gap] };
+const DEF = { x: 'sc.v', y: 'ttcF', x0: 30, x1: 130, y0: .5, y1: 2, m: 'fail', n: 10, res: 'rapide' };
+const dec = s => (String(s).split('.')[1] || '').length, near = (a, b) => Math.abs(a - b) < 1e-9, pct = x => fr(x * 100, 0);
+let C = null, R = null, pool = [], job = 0;
+
+const axis = (k, sc) => k in L.AXES ? { ...L.AXES[k], k } : PB[k] && { k, n: PB[k].n, u: PB[k].u, min: PB[k].min, max: PB[k].max, step: PB[k].step, opts: PB[k].opts || (PB[k].bool ? ['Non', 'Oui'] : null) };
+const cur = k => L.axisGet(C.cfg().p, C.sc(), k), usable = (k, sc) => k in L.AXES ? L.AXES[k].ok(sc) : !!PB[k];
+const txt = (a, v) => a.opts ? a.opts[v] : fr(v, Math.max(dec(a.step), dec(v)));
+// Plage proposée : de la moitié au double de la valeur actuelle, dans les bornes du paramètre.
+function range(k) { const a = axis(k); if (a.def) return a.def; const v = cur(k), r = q => Math.round(q / a.step) * a.step, lo = Math.max(a.min, r(v * .5)), hi = Math.min(a.max, r(v * 2)); return v > 0 && hi - lo > a.step * 2 ? [+lo.toFixed(4), +hi.toFixed(4)] : [a.min, a.max]; }
+function vals(k, lo, hi, n) { const a = axis(k); if (a.opts) return a.opts.map((_, i) => i); const d = Math.max(dec(a.step), 0), o = []; for (let i = 0; i < n; i++) { const v = +(lo + (hi - lo) * i / (n - 1)).toFixed(d); if (!o.length || v > o[o.length - 1]) o.push(v); } return o; }
+function clean(s) { const o = { ...DEF, ...(s && typeof s === 'object' ? s : {}) }; for (const k of ['x', 'y']) { if (!(o[k] in L.AXES) && !PB[o[k]] && !(k === 'y' && o.y === '')) { o[k] = DEF[k]; o[k + '0'] = DEF[k + '0']; o[k + '1'] = DEF[k + '1']; } if (o[k] === '') continue; const a = axis(o[k]); for (const e of ['0', '1']) { const v = +o[k + e]; o[k + e] = Number.isFinite(v) ? Math.min(a.max, Math.max(a.min, v)) : e === '0' ? a.min : a.max; } if (!(o[k + '1'] > o[k + '0'])) { o[k + '0'] = a.min; o[k + '1'] = a.max; } }
+  if (o.x === o.y) o.y = ''; if (!MES[o.m]) o.m = 'fail'; if (!PASS.includes(+o.n)) o.n = 10; o.n = +o.n; if (!RES[o.res]) o.res = 'rapide'; return Object.fromEntries(Object.keys(DEF).map(k => [k, o[k]])); }
+
+/* --- commandes --- */
+function ui() {
+  const s = C.sw(), sc = C.sc(), o = (k, n, sel) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`, list = sel => `<optgroup label="Essai">${Object.entries(L.AXES).filter(([k, a]) => a.ok(sc) || k === sel).map(([k, a]) => o(k, a.n, sel)).join('')}</optgroup>` + Object.entries(L.GROUPS).map(([g, n]) => `<optgroup label="${n}">${L.PARAMS.filter(p => p.g === g).map(p => o(p.k, p.n, sel)).join('')}</optgroup>`).join('');
+  const f = (id, l, h) => `<label class="f" for="${id}"><span>${l}</span>${h}</label>`, num = (id, l, v, a) => f(id, l, `<span class="i"><input type="number" id="${id}" value="${v}" min="${a.min}" max="${a.max}" step="${a.step}"><em>${a.u}</em></span>`), ends = k => { const a = axis(s[k]); return a.opts ? '' : num(`w-${k}0`, 'de', s[k + '0'], a) + num(`w-${k}1`, 'à', s[k + '1'], a); };
+  $('swAx').innerHTML = `<div class="swx">${f('w-x', 'Axe horizontal', `<select id="w-x">${list(s.x)}</select>`)}${ends('x')}</div><div class="swx">${f('w-y', 'Axe vertical', `<select id="w-y">${o('', 'Aucun : tracer une courbe', s.y)}${list(s.y)}</select>`)}${s.y === '' ? '' : ends('y')}</div><div class="swx">${f('w-n', 'Passages par point', `<select id="w-n">${PASS.map(n => o(n, n === 1 ? '1, sans dispersion' : n, s.n)).join('')}</select>`)}${f('w-res', 'Finesse', `<select id="w-res">${o('rapide', 'Rapide', s.res)}${o('fin', 'Fine', s.res)}</select>`)}</div>`;
+  $('swM').innerHTML = Object.entries(MES).map(([k, m]) => o(k, m[0], s.m)).join('');
+}
+$('swAx').addEventListener('change', e => { const k = e.target.id.slice(2), s = { ...C.sw() }; if (k === 'x' || k === 'y') { s[k] = e.target.value; if (s[k] !== '') [s[k + '0'], s[k + '1']] = range(s[k]); if (s.x === s.y) { if (k === 'x') s.y = ''; else { s.x = C.sw().y && C.sw().y !== s.y ? C.sw().y : s.y === 'sc.v' ? 'ttcF' : 'sc.v'; [s.x0, s.x1] = range(s.x); } } } else s[k] = k === 'res' ? e.target.value : +e.target.value; C.set(clean(s)); ui(); const n = $(e.target.id); if (n) n.focus({ preventScroll: true }); });
+$('swM').onchange = e => { C.set(clean({ ...C.sw(), m: e.target.value })); draw(); };
+$('swEx').onclick = e => { const d = e.target.dataset; if (!d.x) return; const s = { ...C.sw(), x: d.x, y: d.y }; if (d.y === 'sc.cR' && !C.sc().cR) { $('swTxt').textContent = 'Cet essai est en ligne droite : choisis d’abord un essai de virage.'; return; } [s.x0, s.x1] = range(d.x); [s.y0, s.y1] = range(d.y); C.set(clean(s)); ui(); run(); };
+
+/* --- calcul --- */
+const base = (c, s) => JSON.stringify([c.veh, c.p, C.sc(), s.x, s.y, s.x0, s.x1, s.y0, s.y1, s.n, s.res].map((q, i) => { if (i === 1) { q = { ...q }; delete q[s.x]; delete q[s.y]; } if (i === 2) { q = JSON.parse(JSON.stringify(q)); for (const k of [s.x, s.y]) if (k in L.AXES) L.axisSet({}, q, k, L.AXES[k].min); q.road = ''; } return q; }));
+const stop = () => { for (const w of pool) w.terminate(); pool = []; job++; $('swGo').textContent = 'Lancer le balayage'; };
+function run() {
+  stop(); const s = { ...C.sw() }; if (!usable(s.x, C.sc()) || s.y !== '' && !usable(s.y, C.sc())) { $('swTxt').textContent = 'Un des axes ne s’applique pas à cet essai : choisis-en un autre.'; return; }
+  const two = s.y !== '', [nx, ny, n1] = RES[s.res], X = vals(s.x, s.x0, s.x1, two ? nx : n1), Y = two ? vals(s.y, s.y0, s.y1, ny) : [null], sets = two ? [C.edit()] : C.names(), axes = two ? [s.x, s.y] : [s.x], sc = JSON.parse(JSON.stringify(C.sc())), id = ++job;
+  R = { s, X, Y, two, sets, data: sets.map(() => Array(X.length * Y.length).fill(null)), done: 0, total: sets.length * X.length * Y.length, key: sets.map(n => base(C.cfg(n), s)), t0: performance.now() };
+  const jobs = []; sets.forEach((n, q) => { for (let j = 0; j < Y.length; j++) for (let i = 0; i < X.length; i++) jobs.push({ q, i: j * X.length + i, v: two ? [X[i], Y[j]] : [X[i]] }); });
+  // Un point sur N dans tout le plan d'abord : la forme de la carte apparaît vite.
+  const N = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), lots = Array.from({ length: N }, () => sets.map(() => [])); jobs.sort((a, b) => a.i * 7919 % 1009 - b.i * 7919 % 1009).forEach((c, k) => lots[k % N][c.q].push([c.i, c.v]));
+  $('swGo').textContent = 'Arrêter'; draw(); let late = false;
+  for (const lot of lots) { const w = new Worker('labo/worker.js'); pool.push(w); w.onerror = () => { stop(); $('swTxt').textContent = 'Le calcul n’a pas pu démarrer. En local, ouvre la page avec un serveur (python3 -m http.server).'; };
+    lot.forEach((cells, q) => { if (!cells.length) return; w.postMessage({ id: id * 10 + q, p: C.cfg(sets[q]).p, sc, axes, n: s.n, cells }); });
+    w.onmessage = ({ data: m }) => { if (Math.floor(m.id / 10) !== id) return; R.data[m.id % 10][m.i] = m.r; R.done++; if (R.done === R.total) { stop(); draw(); } else if (!late) { late = true; setTimeout(() => { late = false; if (id === job) draw(); }, 120); } }; }
+}
+$('swGo').onclick = () => { if (pool.length) { stop(); draw(); } else run(); };
+
+/* --- rendu --- */
+const wilson = (k, n) => { const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / 2 / n) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / d; return [Math.max(0, c - h), Math.min(1, c + h)]; };
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+const mix = (a, b, f) => a.map((x, i) => Math.round(x + (b[i] - x) * f)), rgb = c => `rgb(${c})`;
+function shade(m, f) { const bad = m === 'fail' || m === 'med', d = dark(), c = mix(...(bad ? d ? [[30, 32, 50], [255, 122, 132]] : [[250, 236, 237], [150, 14, 34]] : d ? [[24, 36, 58], [120, 172, 255]] : [[232, 239, 250], [10, 60, 145]]), f), lum = c[0] * .299 + c[1] * .587 + c[2] * .114; return [rgb(c), lum > 140 ? '#10182a' : '#fff']; }
+function line(i, q = 0) { const { s, X, Y, two } = R, r = R.data[q][i], ax = axis(s.x), ay = two && axis(s.y), a = `${ax.n} : ${txt(ax, X[i % X.length])} ${ax.u}`, b = two ? ` ; ${ay.n} : ${txt(ay, Y[Math.floor(i / X.length)])} ${ay.u}` : ''; if (!r) return a + b + ' : en attente.'; const [lo, hi] = wilson(r.fail, r.n); return `${a}${b}. ${r.fail} échec${r.fail > 1 ? 's' : ''} sur ${r.n}${r.n > 1 ? ` (taux réel probable : ${pct(lo)} à ${pct(hi)} %)` : ''}${r.hit ? `, impact médian ${fr(r.med, 0)} km/h` : ''}${r.fail - r.hit > 0 ? `, ${r.fail - r.hit} sans choc (sortie, renversement ou ligne franchie)` : ''}. Freinage maximal : ${r.brake} sur ${r.n}.`; }
+function summary() {
+  const s = R.s, all = R.data[0].filter(Boolean), z = all.filter(r => !r.fail).length, full = all.filter(r => r.fail === r.n).length; if (R.done < R.total) return `${R.done} points sur ${R.total}${pool.length ? '…' : ' : balayage arrêté.'}`;
+  const t = `${R.sets.length > 1 ? 'Réglage A : ' : ''}${z} point${z > 1 ? 's' : ''} sur ${all.length} sans échec${s.n > 1 ? ` en ${s.n} passages` : ''}, ${full} toujours en échec, ${all.length - z - full} entre les deux.`; return R.key.every((k, i) => C.cfg(R.sets[i]) && k === base(C.cfg(R.sets[i]), s)) ? t : t + ' Essai ou réglages modifiés depuis : relance le balayage.'; }
+function draw() {
+  if (!C) return; $('swBox').hidden = !R; if (!R) return; const { s, X, Y, two } = R, m = C.sw().m, [name, u, f] = MES[m], ax = axis(s.x), ay = two && axis(s.y), v = R.data.map(d => d.map(r => r ? f(r) : null)), top = u === '%' ? 100 : Math.max(1, ...v.flat().filter(x => x !== null)); $('swTxt').textContent = summary();
+  $('swMap').hidden = !two; $('swC').hidden = two; $('swLeg').hidden = !two; $('swCsv').hidden = R.done < R.total;
+  if (two) {
+    const key = R.t0 + ''; if ($('swMap').dataset.key !== key) { $('swMap').dataset.key = key; let h = ''; for (let j = Y.length - 1; j >= 0; j--) { h += `<span class="ly">${txt(ay, Y[j])}</span>`; for (let i = 0; i < X.length; i++) h += `<button data-i="${j * X.length + i}" tabindex="${j === Y.length - 1 && !i ? 0 : -1}"></button>`; } h += '<span></span>' + X.map(x => `<span class="lx">${txt(ax, x)}</span>`).join(''); $('swGrid').innerHTML = h; $('swGrid').style.gridTemplateColumns = `max-content repeat(${X.length},minmax(${X.length > 15 ? 26 : innerWidth < 600 ? 25 : 34}px,1fr))`; $('swYn').textContent = `↑ ${ay.n}${ay.u ? ` (${ay.u})` : ''}`; $('swXn').textContent = `${ax.n}${ax.u ? ` (${ax.u})` : ''} →`; $('swInfo').textContent = 'Survole une case pour lire le détail. Clique pour appliquer ses valeurs et revoir l’essai.'; }
+    const cx = cur(s.x), cy = cur(s.y), pickI = (V, c) => c < V[0] - 1e-9 || c > V[V.length - 1] + 1e-9 ? -1 : V.reduce((b, q, i) => Math.abs(q - c) < Math.abs(V[b] - c) ? i : b, 0), ci = pickI(X, cx), cj = pickI(Y, cy), here = ci < 0 || cj < 0 ? -1 : cj * X.length + ci;
+    for (const b of $('swGrid').querySelectorAll('button')) { const i = +b.dataset.i, q = v[0][i]; b.classList.toggle('here', i === here); if (q === null) { b.style.background = ''; b.textContent = R.data[0][i] ? '–' : ''; continue; } const [bg, ink] = shade(m, Math.min(1, q / top)); b.style.background = bg; b.style.color = ink; b.textContent = X.length > 15 ? '' : fr(q, u === 'm' && q < 10 ? 1 : 0); b.setAttribute('aria-label', line(i)); }
+    $('swLeg').innerHTML = `<span>${name} : 0</span><i style="background:linear-gradient(90deg,${[0, .25, .5, .75, 1].map(q => shade(m, q)[0]).join()})"></i><span>${fr(top, 0)} ${u}</span>${here < 0 ? '' : '<b></b><span>réglage actuel, au plus proche</span>'}`;
+  } else curve(v, top, name, u, ax);
+}
+let geo = null;
+function curve(v, top, name, u, ax) {
+  const c = $('swC'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, { s, X } = R; if (!w) return; c.width = Math.round(w * d); c.height = Math.round(h * d); const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); const css = C.css, mut = css('--mut'), ln = css('--line'), col = { A: css('--mark'), B: css('--ob') }, L0 = 52, R0 = 16, T = 26, B = 44, a = X[0], b = X[X.length - 1] || 1, px = x => L0 + (x - a) / (b - a || 1) * (w - L0 - R0), py = y => T + (1 - y / top) * (h - T - B); geo = { a, b, L0, R0, w };
+  D.text(g, `${name} (${u})`, 0, 9, { size: 14, color: mut }); for (let i = 0; i <= 4; i++) { const y = top * i / 4; g.strokeStyle = ln; g.beginPath(); g.moveTo(L0, py(y)); g.lineTo(w - R0, py(y)); g.stroke(); D.text(g, fr(y, top < 8 ? 1 : 0), L0 - 7, py(y), { size: 13, color: mut, align: 'right' }); }
+  const st = Math.max(1, Math.ceil(X.length / (w < 600 ? 5 : 9))); X.forEach((x, i) => { if (ax.opts || i % st === 0) D.text(g, String(txt(ax, x)).slice(0, 22), px(x), h - 31, { size: 13, color: mut, align: i === 0 ? 'left' : i === X.length - 1 ? 'right' : 'center' }); }); D.text(g, `${ax.n}${ax.u ? ` (${ax.u})` : ''} →`, w - R0, h - 9, { size: 14, color: mut, align: 'right' });
+  const now = cur(s.x); if (now >= a && now <= b) { g.strokeStyle = mut; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(px(now), T); g.lineTo(px(now), h - B); g.stroke(); g.setLineDash([]); D.text(g, 'actuel', px(now) + (px(now) > w - 90 ? -5 : 5), T + 7, { size: 13, color: mut, align: px(now) > w - 90 ? 'right' : 'left' }); }
+  const m = C.sw().m; R.sets.forEach((n, q) => { const c0 = col[n], rs = R.data[q]; if (s.n > 1 && (m === 'fail' || m === 'brake')) { g.fillStyle = c0; g.globalAlpha = .14; rs.forEach((r, i) => { if (!r || !rs[i + 1]) return; const k = z => wilson(z[m], z.n), p = k(r), e = k(rs[i + 1]); g.beginPath(); g.moveTo(px(X[i]), py(p[1] * 100)); g.lineTo(px(X[i + 1]), py(e[1] * 100)); g.lineTo(px(X[i + 1]), py(e[0] * 100)); g.lineTo(px(X[i]), py(p[0] * 100)); g.fill(); }); g.globalAlpha = 1; }
+    g.strokeStyle = g.fillStyle = c0; g.lineWidth = 2; g.setLineDash(n === 'B' ? [7, 4] : []); g.beginPath(); let pen = false; v[q].forEach((y, i) => { if (y === null) { pen = false; return; } pen ? g.lineTo(px(X[i]), py(y)) : g.moveTo(px(X[i]), py(y)); pen = true; }); g.stroke(); g.setLineDash([]); v[q].forEach((y, i) => { if (y !== null) { g.beginPath(); g.arc(px(X[i]), py(y), 3.5, 0, 7); g.fill(); } }); });
+  if (!$('swInfo').textContent || $('swInfo').dataset.t !== 'c' + R.t0) { $('swInfo').dataset.t = 'c' + R.t0; $('swInfo').textContent = `Bande claire : intervalle de confiance à 95 %.${R.sets.length > 1 ? ' Trait plein : A, tirets : B.' : ''} Clique pour appliquer une valeur.`; }
+}
+const at = e => { const c = $('swC').getBoundingClientRect(), x = geo.a + (e.clientX - c.left - geo.L0) / (c.width - geo.L0 - geo.R0) * (geo.b - geo.a); return R.X.reduce((b, q, i) => Math.abs(q - x) < Math.abs(R.X[b] - x) ? i : b, 0); };
+const say = i => { $('swInfo').textContent = R.sets.length > 1 ? R.sets.map((n, q) => `${n} · ${line(i, q)}`).join(' ') : line(i); };
+const apply = i => { const { s, X, Y, two } = R; if (!usable(s.x, C.sc()) || two && !usable(s.y, C.sc())) return; C.apply(two ? [[s.x, X[i % X.length]], [s.y, Y[Math.floor(i / X.length)]]] : [[s.x, X[i]]]); say(i); };
+$('swGrid').addEventListener('pointerover', e => { if (e.target.dataset.i) say(+e.target.dataset.i); }); $('swGrid').addEventListener('focusin', e => { if (e.target.dataset.i) say(+e.target.dataset.i); }); $('swGrid').onclick = e => { if (e.target.dataset.i) apply(+e.target.dataset.i); };
+$('swGrid').onkeydown = e => { const i = +e.target.dataset.i, n = R.X.length, d = { ArrowLeft: i % n ? -1 : 0, ArrowRight: i % n < n - 1 ? 1 : 0, ArrowUp: n, ArrowDown: -n }[e.key]; if (d === undefined) return; e.preventDefault(); const b = $('swGrid').querySelector(`[data-i="${i + d}"]`); if (b) { e.target.tabIndex = -1; b.tabIndex = 0; b.focus(); } };
+$('swC').onpointermove = e => { if (R) say(at(e)); }; $('swC').onclick = e => apply(at(e));
+$('swCsv').onclick = e => { const { s, X, Y, two, sets } = R, o = [['reglage', s.x, ...(two ? [s.y] : []), 'passages', 'echecs', 'chocs', 'freinages_maximaux', 'impact_median_kmh', 'impact_max_kmh', 'distance_min_mediane_m'].join(';')]; sets.forEach((n, q) => R.data[q].forEach((r, i) => o.push([n, X[i % X.length], ...(two ? [Y[Math.floor(i / X.length)]] : []), r.n, r.fail, r.hit, r.brake, r.med.toFixed(1), r.max.toFixed(1), r.gap === null ? '' : r.gap.toFixed(2)].join(';')))); C.copy(e.target, o.join('\n')); };
+new ResizeObserver(() => { if (R && !R.two) draw(); }).observe($('swC')); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+A.sweep = { clean, init(c) { C = c; }, sync() { ui(); draw(); }, draw, stop, state: () => R };
+}

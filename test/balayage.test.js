@@ -1,0 +1,9 @@
+/* Balayage : un point doit donner exactement ce que donne l'essai réglé à la main. */
+const test = require('node:test'), ok = require('node:assert/strict'), L = require('../labo/engine.js').labo, D = L.defaults('berline'), T = L.TESTS;
+test('un point du balayage égale les passages faits à la main', () => { const c = L.cell(D, T.ccrs, ['sc.v', 'ttcF'], [100, 1], 10), r = L.repeat({ ...D, ttcF: 1 }, { ...T.ccrs, v: 100, vset: 100 }, 10); ok.equal(c.hit, r.front); ok.equal(c.max, r.max); });
+test('le balayage ne modifie ni les réglages ni l’essai', () => { const a = JSON.stringify([D, T.evi]); L.cell(D, T.evi, ['sc.v', 'sc.mu'], [90, .5], 2); ok.equal(JSON.stringify([D, T.evi]), a); });
+test('changer la vitesse entraîne les usagers réglés à la même vitesse', () => { const s = JSON.parse(JSON.stringify(T.evi)); L.axisSet({}, s, 'sc.v', 90); ok.equal(s.actors[1].v, 90); ok.equal(s.actors[0].v, 0); ok.equal(s.vset, 90); });
+test('chaque axe se lit et s’écrit', () => { const s = JSON.parse(JSON.stringify({ ...T.virb, rear: 1 })), p = { ...D }; for (const k of [...Object.keys(L.AXES), 'ttcF']) { L.axisSet(p, s, k, 42); ok.equal(L.axisGet(p, s, k), 42, k); } });
+test('moins d’adhérence ou plus de vitesse : jamais moins d’échecs, aux deux extrêmes', () => { const f = (k, v) => L.cell(D, T.ccrs, [k], [v], 10).fail; ok.equal(f('sc.v', 40), 0); ok.equal(f('sc.v', 130), 10); ok.equal(f('sc.mu', 1.1), 0); ok.equal(f('sc.mu', .15), 10); });
+test('relever le seuil évite des chocs mais freine pour rien', () => { const c = s => [L.cell(D, T.ccrs, ['sc.v', 'ttcF'], [110, s], 15).fail, L.cell(D, T.bord, ['ttcF'], [s], 15).brake]; const a = c(.8), b = c(1.8); ok.ok(a[0] > b[0]); ok.ok(a[1] < b[1]); });
+test('une sortie de route sans choc compte comme un échec', () => { const c = L.cell(D, T.virs, [], [], 5); ok.equal(c.hit, 0); ok.equal(c.fail, 5); });

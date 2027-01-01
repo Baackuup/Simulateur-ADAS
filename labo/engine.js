@@ -176,6 +176,23 @@
   // Répète l'essai avec la dispersion constatée d'un passage à l'autre : seuils, adhérence, conducteur, bruit des capteurs.
   function repeat(p, sc, n = 30) { const hits = []; let front = 0, back = 0, off = 0, over = 0, line = 0; for (let s = 1; s <= n; s++) { const r = run(p, sc, { seed: s, vary: true }); if (r.hit) { front++; hits.push(r.hit.rel); } if (r.rear) back++; if (r.out) off++; if (r.roll) over++; if (r.line) line++; } hits.sort((a, b) => a - b); return { n, front, back, off, over, line, med: hits.length ? hits[hits.length >> 1] : 0, max: hits.length ? hits[hits.length - 1] : 0 }; }
 
+  /* Balayage. AXES : grandeurs de l'essai qu'on peut balayer en plus des paramètres du système.
+   * cell : n passages avec dispersion (ou un seul sans), mêmes tirages d'un point à l'autre pour que les écarts viennent du réglage. */
+  const AXES = {
+    'sc.v': { n: 'Vitesse initiale', u: 'km/h', min: 5, max: 160, step: 1, def: [30, 130], ok: () => true },
+    'sc.mu': { n: 'Adhérence µ', u: '', min: .05, max: 1.2, step: .01, def: [.2, 1.17], ok: () => true },
+    'sc.d': { n: 'Distance du premier usager', u: '', min: 0, max: 400, step: .1, ok: s => s.actors.length > 0 },
+    'sc.cR': { n: 'Rayon du virage', u: 'm', min: 25, max: 3000, step: 5, def: [60, 500], ok: s => s.cR > 0 },
+    'sc.fog': { n: 'Visibilité caméra', u: '%', min: 5, max: 100, step: 1, def: [20, 100], ok: () => true },
+    'sc.rear': { n: 'Temps d’écart du suiveur', u: 's', min: .3, max: 5, step: .1, def: [.4, 2.8], ok: s => s.rear > 0 } };
+  function setSpeed(sc, v) { const old = sc.v; if (sc.same) for (const o of sc.actors) { if (o.v === old) o.v = v; for (const e of o.ev) if (e.v === old) e.v = v; } if (sc.vset === old) sc.vset = v; sc.v = v; }
+  const axisGet = (p, sc, k) => k === 'sc.d' ? sc.actors.length ? sc.actors[0].d : 0 : k.startsWith('sc.') ? sc[k.slice(3)] : p[k];
+  function axisSet(p, sc, k, v) { if (k === 'sc.v') setSpeed(sc, v); else if (k === 'sc.d') { if (sc.actors.length) sc.actors[0].d = v; } else if (k.startsWith('sc.')) { sc[k.slice(3)] = v; if (k === 'sc.mu') sc.road = 'libre'; } else p[k] = v; }
+  function cell(p0, sc0, axes, vals, n = 10) {
+    const p = { ...p0 }, sc = JSON.parse(JSON.stringify(sc0)), hits = [], gaps = []; axes.forEach((k, i) => axisSet(p, sc, k, vals[i])); let fail = 0, brake = 0;
+    for (let s = 1; s <= n; s++) { const r = run(p, sc, { seed: s, vary: n > 1 }); if (r.hit) hits.push(r.hit.rel); if (r.hit || r.rear || r.out || r.roll || r.line && !r.evaded) fail++; if (r.M.tFull !== null) brake++; const g = r.hit ? 0 : r.M.gapMin; if (Number.isFinite(g) && g !== null) gaps.push(g); }
+    const mid = a => a.sort((x, y) => x - y)[a.length >> 1]; return { n, fail, hit: hits.length, brake, med: hits.length ? mid(hits) : 0, max: hits.length ? hits[hits.length - 1] : 0, gap: gaps.length ? mid(gaps) : null }; }
+
   /* Confrontation aux essais AAA. Mesurés et imposés : masse, répartition, TTC d'alerte et de début de freinage.
    * Calée sur les essais à 48 km/h : la décélération demandée. Prédit : la vitesse d'impact ou l'écart final à 64 km/h. */
   function aaa() {
@@ -191,6 +208,6 @@
     const car = o => ({ kind: 'car', d: 6, du: 's', y: 0, v: 0, ev: [], ...o });
     return { src: Lm.src, aMin: Lm.aMin, fixe: Lm.car.map(([v, m]) => [v, m, worst(v, [car({})])]), mobile: Lm.car.filter(r => r[0] <= 70).map(([v, m]) => [v, m, worst(v + 20, [car({ v: 20 })])]), pieton: Lm.ped && Lm.ped.map(([v, m]) => [v, m, worst(v, [car({ kind: 'adult', cross: { side: -1, vy: 5, imp: 50, y0: 5, stop: null } })])]) };
   }
-  Object.assign(A.labo, { run, repeat, road, plan, aaa, regulation, brakeCap, AEB, ACC, DRV, DIR, DT });
+  Object.assign(A.labo, { run, repeat, cell, AXES, axisGet, axisSet, setSpeed, road, plan, aaa, regulation, brakeCap, AEB, ACC, DRV, DIR, DT });
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof module !== 'undefined' ? require('./vehicle.js') : self.ADAS);

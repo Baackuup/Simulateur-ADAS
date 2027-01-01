@@ -2,7 +2,7 @@
 
 Un simulateur d'essais de freinage d'urgence, de régulateur adaptatif, de maintien de voie et d'évitement, six bancs d'essai interactifs, et un trajet de découverte.
 
-- **[Le simulateur](labo/README.md)** : vue 3D, 87 paramètres avec leur source ou leur statut d'hypothèse, 24 essais modifiables, 7 véhicules, comparaison à des mesures réelles, courbes synchronisées et comparaison de deux réglages.
+- **[Le simulateur](labo/README.md)** : vue 3D, 87 paramètres avec leur source ou leur statut d'hypothèse, 24 essais modifiables, 7 véhicules, comparaison à des mesures réelles, courbes synchronisées, balayage de paramètres et comparaison de deux réglages.
 - **Les bancs d'essai** : on règle un système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
 - **[Le trajet découverte](simulateur/README.md)** : pour tous publics, on coupe une fonction et on voit quelle étape échoue.
 

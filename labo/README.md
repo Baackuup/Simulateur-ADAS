@@ -172,6 +172,19 @@ Freiner jusqu'à l'arrêt protège si le danger est réel, mais expose à un cho
 - **Changer de voie** évite l'obstacle si la gauche est libre. Si une voiture en face est cachée, le choc passe de 30 à 146 km/h : c'est ce que l'interdiction du règlement 79 empêche.
 - **Reprendre le volant après l'alerte** ne suffit qu'une fois sur deux dans le virage trop serré. Ralentir avant suffit toujours.
 
+### Balayage de paramètres
+
+Un ou deux paramètres varient sur une plage choisie, et chaque point rejoue l'essai 1, 10 ou 30 fois. Deux axes donnent une carte, un seul donne une courbe avec son intervalle de confiance à 95 % (Wilson). Un clic applique les valeurs du point et rejoue l'essai. Les mêmes tirages servent à tous les points : un écart vient donc du réglage, pas du hasard.
+
+**Une carte sans échec ne suffit pas.** Exemple avec le seuil du freinage maximal, berline, 30 passages :
+
+| Seuil de TTC | Voiture à l'arrêt, 110 km/h : échecs | Piéton qui s'arrête au bord : freinages maximaux pour rien |
+| --- | --- | --- |
+| 0,8 s | 30 sur 30 | 0 sur 30 |
+| 1,1 s | 30 sur 30 | 19 sur 30 |
+| 1,4 s | 6 sur 30 | 30 sur 30 |
+| 1,8 s | 0 sur 30 | 30 sur 30 |
+
 ## D'où viennent les valeurs
 
 Chaque paramètre affiche sa source dans la page. 36 paramètres sur 87 s'appuient au moins en partie sur une source publique. Les 51 autres sont des hypothèses, marquées « hyp. ». Les **seuils de déclenchement** des voitures s'inspirent des délais mesurés par l'AAA, car les constructeurs ne publient pas les leurs. Ceux des camions restent des hypothèses.
@@ -204,7 +217,7 @@ La page rejoue les vitesses des règlements 152 (M1, N1) ou 131 (N3) et compare 
 
 `test/labo.test.js` compare le moteur à des résultats calculables à la main : distance d'arrêt, plafond de décélération, écart d'équilibre de l'ACC. Il vérifie aussi le verrouillage de l'AEB, la mise en veille, le redémarrage après 3 s et le masquage. Il contrôle enfin les distances d'arrêt et les vitesses d'impact face aux mesures ci-dessus.
 
-`test/virage.test.js` vérifie l'accélération v²/R, l'angle de braquage d'Ackermann corrigé du sous-virage, la géométrie de la route, la symétrie gauche-droite, les limites du règlement 79 et le partage de l'adhérence entre freinage et direction. `test/elan.test.js` refait la table de l'élan.
+`test/virage.test.js` vérifie l'accélération v²/R, l'angle de braquage d'Ackermann corrigé du sous-virage, la géométrie de la route, la symétrie gauche-droite, les limites du règlement 79 et le partage de l'adhérence entre freinage et direction. `test/balayage.test.js` vérifie le balayage. `test/elan.test.js` refait la table de l'élan.
 
 ## Limites
 

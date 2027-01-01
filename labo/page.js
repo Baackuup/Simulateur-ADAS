@@ -2,7 +2,7 @@
 {
 const A = window.ADAS, L = A.labo, D = A.draw, { fr } = D, $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion: reduce)').matches, clone = o => JSON.parse(JSON.stringify(o));
 const cfg = id => ({ veh: id, p: L.defaults(id) }), PB = Object.fromEntries(L.PARAMS.map(p => [p.k, p]));
-let S = { test: 'ccrs', sc: clone(L.TESTS.ccrs), A: cfg('berline'), B: cfg('berline'), cmp: false, edit: 'A', cam: 'suiveuse', ver: 2 };
+let S = { test: 'ccrs', sc: clone(L.TESTS.ccrs), A: cfg('berline'), B: cfg('berline'), cmp: false, edit: 'A', cam: 'suiveuse', sw: A.sweep.clean(), ver: 2 };
 let R = {}, t = 0, playing = false, on = false, tMax = 1, undo = [];
 const cur = () => S[S.edit], dec = s => (String(s).split('.')[1] || '').length, num = (x, d = 1) => x === null || x === undefined || !Number.isFinite(x) ? '–' : fr(x, d);
 const probe = document.body.appendChild(document.createElement('i')); probe.hidden = true;
@@ -18,7 +18,7 @@ function cleanSc(s) {
   const o = { v: lim(s.v, F.v, 50), vset: lim(s.vset, F.vset, 50), acc: s.acc ? 1 : 0, road: L.ROADS[s.road] ? s.road : 'libre', mu: lim(s.mu, F.mu, .85), fog: lim(s.fog, F.fog, 100), wx: L.WX[s.wx] ? s.wx : 'clair', night: s.night ? 1 : 0, rear: lim(s.rear, F.rear, 0), slope: lim(s.slope, F.slope, 0), dur: lim(s.dur, F.dur, 14), same: s.same ? 1 : 0, cR: lim(s.cR, F.cR, 0), cDir: s.cDir === -1 ? -1 : 1, cS: lim(s.cS, F.cS, 60), cT: lim(s.cT, F.cT, 40), cL: lim(s.cL, F.cL, 0), cB: lim(s.cB, F.cB, 0) }; if (o.cR) o.cR = Math.max(25, o.cR);
   o.actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 8).filter(q => q && L.KINDS[q.kind]).map(q => ({ kind: q.kind, d: lim(q.d, F.d, 50), du: q.du === 's' ? 's' : 'm', y: lim(q.y, F.y, 0), v: lim(q.v, F.av, 0), opp: q.opp && !q.cross ? 1 : 0, ev: (Array.isArray(q.ev) ? q.ev : []).slice(0, 4).map(e => ({ t: lim(e.t, F.t, 2), v: lim(e.v, F.av, 0), a: lim(e.a, F.a, 4) })), lat: q.lat ? { t: lim(q.lat.t, F.t, 1), y: lim(q.lat.y, F.y, 0), dur: lim(q.lat.dur, F.ld, 2) } : null, cross: q.cross ? { side: q.cross.side === 1 ? 1 : -1, vy: lim(q.cross.vy, F.vy, 5), imp: lim(q.cross.imp, F.imp, 50), y0: lim(q.cross.y0, F.y0, 5), stop: q.cross.stop === null || q.cross.stop === undefined ? null : lim(q.cross.stop, F.stop, .7) } : null }));
   return o; }
-function load(d) { if (!d || !d.sc) return false; const k = L.TESTS[d.test] ? d.test : 'perso'; S = { test: k, sc: cleanSc(d.sc), A: cleanCfg(d.A, d.ver), B: cleanCfg(d.B || d.A, d.ver), cam: ['suiveuse', 'conducteur', 'cote', 'technique'].includes(d.cam) ? d.cam : 'suiveuse', ver: 2, cmp: !!d.cmp, auto: d.cmp && Array.isArray(d.auto) && d.auto.every(k => PB[k]) ? d.auto.slice(0, 9) : null, edit: d.edit === 'B' && d.cmp ? 'B' : 'A' }; return true; }
+function load(d) { if (!d || !d.sc) return false; const k = L.TESTS[d.test] ? d.test : 'perso'; S = { test: k, sc: cleanSc(d.sc), A: cleanCfg(d.A, d.ver), B: cleanCfg(d.B || d.A, d.ver), cam: ['suiveuse', 'conducteur', 'cote', 'technique'].includes(d.cam) ? d.cam : 'suiveuse', ver: 2, cmp: !!d.cmp, sw: A.sweep.clean(d.sw), auto: d.cmp && Array.isArray(d.auto) && d.auto.every(k => PB[k]) ? d.auto.slice(0, 9) : null, edit: d.edit === 'B' && d.cmp ? 'B' : 'A' }; return true; }
 const pack = () => JSON.stringify(S), save = () => { try { localStorage.setItem('labo', pack()); } catch {} };
 let held = null; const before = tag => { if (tag && held === tag) return; held = tag; undo.push(pack()); if (undo.length > 60) undo.shift(); $('lUndo').disabled = false; };
 
@@ -26,7 +26,7 @@ let held = null; const before = tag => { if (tag && held === tag) return; held =
 let timer = 0; const NAMES = () => S.cmp ? ['A', 'B'] : ['A'];
 function calc(keep = true) {
   R = {}; for (const n of NAMES()) R[n] = L.run(S[n].p, S.sc); tMax = Math.max(...NAMES().map(n => R[n].tEnd)); if (!keep) t = 0; t = Math.min(t, tMax);
-  metrics(); draw(); save(); clearTimeout(timer); timer = setTimeout(regul, 300);
+  metrics(); draw(); A.sweep.sync(); save(); clearTimeout(timer); timer = setTimeout(regul, 300);
 }
 const at = (n, u = t) => { const l = R[n].log; return l[Math.min(l.length - 1, Math.max(0, Math.round(u / .02)))]; };
 
@@ -63,9 +63,11 @@ function editor() {
         : field(id('v'), 'Vitesse', o.v, 'km/h', F.av, 1) + pick(id('opp'), 'Sens', o.opp ? 1 : 0, [[0, 'Comme toi'], [1, 'En face']]) + field(id('y'), 'Position latérale (gauche +)', o.y, 'm', F.y, .1) + o.ev.map((q, j) => field(id('t' + j), `Changement ${j + 1} : à`, q.t, 's', F.t, .1) + field(id('w' + j), 'nouvelle vitesse', q.v, 'km/h', F.av, 1) + field(id('c' + j), 'à raison de', q.a, 'm/s²', F.a, .1)).join('') + (o.lat ? field(id('lt'), 'Change de voie à', o.lat.t, 's', F.t, .1) + field(id('ly'), 'vers la position', o.lat.y, 'm', F.y, .1) + field(id('ld'), 'en', o.lat.dur, 's', F.ld, .1) : '')) + '</div><div class="row">' +
       (o.cross ? '' : `<button data-a="ev+" data-i="${i}">Ajouter un changement de vitesse</button>${o.ev.length ? `<button data-a="ev-" data-i="${i}">Retirer le dernier</button>` : ''}<button data-a="lat" data-i="${i}">${o.lat ? 'Retirer' : 'Ajouter'} un changement de voie</button>`) + `<button data-a="del" data-i="${i}">Supprimer</button></div></fieldset>`; }).join('');
 }
-const sync = () => { top(); params(); editor(); };
+const sync = () => { top(); params(); editor(); A.sweep.sync(); };
+A.sweep.init({ sw: () => S.sw, set(s) { S.sw = s; save(); }, sc: () => S.sc, cfg: n => S[n || S.edit], edit: () => S.edit, names: () => S.cmp ? ['A', 'B'] : ['A'], css, copy: (b, s) => copy(b, s),
+  apply(l) { before(); for (const [k, v] of l) { L.axisSet(cur().p, S.sc, k, v); if (k.startsWith('sc.')) custom(); else open.add(PB[k].g); } sync(); calc(false); play(!still); $('lScene').closest('section').scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); } });
 const custom = () => { S.test = 'perso'; };
-function setV(v) { const old = S.sc.v; if (S.sc.same) for (const o of S.sc.actors) { if (o.v === old) o.v = v; for (const e of o.ev) if (e.v === old) e.v = v; } if (S.sc.vset === old) S.sc.vset = v; S.sc.v = v; }
+const setV = v => L.setSpeed(S.sc, v);
 // Essais livrés avec une comparaison : A et B ne diffèrent que par les paramètres de l'essai, rendus à leur défaut en le quittant.
 function preset(T) { if (S.auto) { for (const n of ['A', 'B']) for (const k of S.auto) S[n].p[k] = L.defaults(S[n].veh)[k]; S.cmp = false; S.edit = 'A'; S.auto = null; } if (T.cmp) { S.B = clone(S.A); Object.assign(S.A.p, T.cmp[0]); Object.assign(S.B.p, T.cmp[1]); S.cmp = true; S.edit = 'B'; S.auto = Object.keys(T.cmp[1]); for (const k of S.auto) open.add(PB[k].g); } }
 $('lTest').onchange = e => { if (!L.TESTS[e.target.value]) { custom(); top(); return; } before(); S.test = e.target.value; const T = L.TESTS[S.test]; preset(T); S.sc = cleanSc(clone(T)); sync(); calc(false); play(!still); };
@@ -178,7 +180,7 @@ const cho = new ResizeObserver(() => draw()); cho.observe(plots); new MutationOb
 
 $('srcs').innerHTML = Object.entries(L.SOURCES).filter(([k]) => k !== 'H').map(([k, s]) => `<li><b>${k}</b> <a href="${s.u}" target="_blank" rel="noopener">${s.n}</a><br>${s.t}</li>`).join('');
 { const n = L.PARAMS.filter(p => p.src === 'H').length; $('srcN').textContent = `${L.PARAMS.length - n} paramètres sur ${L.PARAMS.length} s’appuient sur une source publique, au moins en partie. Les ${n} autres sont des hypothèses, marquées « hyp. ».`; }
-A.lab = { state: () => S, restore(d) { let o = null; try { o = JSON.parse(localStorage.getItem('labo')); } catch {} load(d) || load(o); sync(); }, show(v) { on = v; if (!v) { play(false); return; } calc(); } };
+A.lab = { state: () => S, restore(d) { let o = null; try { o = JSON.parse(localStorage.getItem('labo')); } catch {} load(d) || load(o); sync(); }, show(v) { on = v; if (!v) { play(false); A.sweep.stop(); return; } calc(); } };
 /* confrontation aux mesures */
 { const res = (h, g) => h > .05 ? `choc à ${fr(h, 0)} km/h` : `écart ${fr(g, 1)} m`, D0 = L.defaults('compacte');
   $('vAaa').innerHTML = L.aaa().map(q => `<tr><td>${q.n}</td>${q.runs.map(r => `<td>${res(r.hit, r.gap)}</td><td>${res(r.sim.hit, r.sim.gap)}</td>`).join('')}</tr>`).join('');
