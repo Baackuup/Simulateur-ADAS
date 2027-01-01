@@ -1,8 +1,8 @@
-# Simulateur d'essais : freinage d'urgence et régulateur adaptatif
+# Simulateur d'essais : freinage, régulateur, maintien de voie et évitement
 
-![Freinage brutal devant, deux réglages comparés](capture.png)
+![Obstacle révélé par un camion : freiner seulement, ou éviter aussi](capture.png)
 
-Un essai en ligne droite, rejoué à l'identique après chaque changement de paramètre. On lit la vitesse, l'accélération, le jerk, le TTC, la distance et l'état de chaque fonction au même instant, pour un réglage ou pour deux. La vue 3D suit le même calcul : la caisse plonge avec le tangage simulé, les feux s'allument avec le freinage, les roues tournent à la vitesse du véhicule.
+Un essai en ligne droite ou en virage, rejoué à l'identique après chaque changement de paramètre. On lit la vitesse, l'accélération, le jerk, le TTC, la distance et l'état de chaque fonction au même instant, pour un réglage ou pour deux. La vue 3D suit le même calcul : la caisse plonge avec le tangage simulé, les feux s'allument avec le freinage, les roues tournent à la vitesse du véhicule.
 
 ## Le modèle
 
@@ -14,6 +14,8 @@ Un essai en ligne droite, rejoué à l'identique après chaque changement de par
 | ACC | actif, maintien à l'arrêt, attente du conducteur, en veille ; retard de réponse |
 | Conducteur | aucun, réagit à l'alerte, ou attentif ; temps de réaction, appui progressif et reprise de la route |
 | Véhicule | deux essieux, transfert de charge, glissement des pneus, ABS, tangage, temps mort et montée en pression, puissance, traînée |
+| Direction | maintien de voie limité en accélération et en jerk, évitement d'urgence, conducteur au volant ; latence, vitesse de braquage |
+| Dynamique latérale | dérive des pneus combinée au freinage, lacet, sous-virage, roulis, ESC, dévers, sortie de route, renversement |
 | Suiveur | conducteur qui suit au temps choisi et freine 1,25 s après ; il peut percuter l'arrière |
 
 Le pas est de 10 ms. La force d'un pneu suit la courbe de Burckhardt : elle passe par un maximum, puis baisse si la roue se bloque. L'ABS relâche et reprend la pression autour de ce maximum. Le freinage n'est donc plus un plafond fixe : il oscille.
@@ -30,6 +32,21 @@ Chaque palier a son seuil de TTC. Le freinage maximal est **verrouillé jusqu'à
 - **Après un arrêt en file**, il repart seul si l'arrêt a duré moins de 3 s. Sinon il attend le conducteur.
 
 Ces deux comportements et la valeur de 3 s viennent de la notice Renault.
+
+### Virages et maintien de voie
+
+Une droite, un raccordement progressif, un arc, puis une droite. Le maintien de voie suit le règlement ONU 79 : 3 m/s² au plus (2,5 pour un véhicule lourd) et 5 m/s³ en moyenne sur 0,5 s. Au-delà, il alerte et la voiture élargit. L'ACC peut ralentir avant le virage.
+
+**Choix de la cible en virage.** Le système prévoit sa trajectoire avec le marquage vu par la caméra, ou avec la seule vitesse de lacet. La seconde méthode freine pour une voiture garée à l'extérieur du virage.
+
+### Évitement
+
+Il ne part que si le freinage ne suffit plus et si aucun véhicule détecté n'occupe la place. Deux versions :
+
+- **Dans la voie**, comme l'exige le règlement 79 : aucune ligne franchie.
+- **Par la voie de gauche**, hors règlement, pour montrer ce que cette interdiction évite.
+
+L'écart visé est corrigé pendant la manœuvre, à mesure que l'obstacle se précise.
 
 ### Délais
 
@@ -62,6 +79,22 @@ L'AAA a mesuré quatre modèles 2022 face à une voiture à l'arrêt. Le moment 
 | Peugeot e-3008, pneus été | 34,3 m | 34,7 m |
 
 Le modèle utilise le même pneu pour les trois voitures : il ne sait pas que le pneu toutes saisons freine moins bien. Sur mouillé, il donne 32,4 m de 80 à 0 km/h, contre 31,3 m pour le meilleur pneu de l'ADAC et 34 m pour un bon pneu. Le semi-remorque s'arrête en 41,9 m depuis 80 km/h, contre 41 m chez DEKRA.
+
+### Test de l'élan
+
+Deux changements de voie d'urgence entre des cônes, pied levé à l'entrée, sur le tracé ISO 3888-2. Le magazine km77 a mesuré 127 voitures : **de 66 à 83 km/h, 76 en moyenne**. L'adhérence latérale est calée sur un autre essai (0,89 g pour une BMW 330i ; 0,79 à 0,85 g pour des SUV compacts). La vitesse de l'élan est prédite, sans recalage.
+
+| Véhicule | Élan, prédit | Adhérence latérale |
+| --- | --- | --- |
+| Citadine | 72 km/h | 0,88 g |
+| Compacte | 75 km/h | 0,88 g |
+| Berline | 76 km/h | 0,89 g |
+| SUV | 76 km/h | 0,83 g |
+| Utilitaire | 67 km/h | 0,79 g |
+
+Les quatre voitures tombent dans la plage mesurée. La concordance porte sur un ordre de grandeur, pas sur un modèle précis : les voitures de km77 ont des pneus et des châssis différents. La conduite est celle d'un pilote simulé qui cherche le meilleur tracé. Rien n'a été trouvé pour vérifier l'utilitaire.
+
+Le tracé vient de descriptions publiques de l'édition 2002. La norme est payante et n'a pas été lue ; la largeur de la deuxième porte (largeur du véhicule + 1 m) n'a pas pu être recoupée.
 
 ## Résultats
 
@@ -120,9 +153,28 @@ Un piéton s'arrête au bord du trottoir et l'AEB freine. Ce que subit la voitur
 
 Freiner jusqu'à l'arrêt protège si le danger est réel, mais expose à un choc arrière quand il ne l'est pas. Le relâchement lève ce risque dans cet essai. Le résultat dépend du conducteur suiveur, qui est une hypothèse.
 
+### Virages et évitement
+
+| 30 passages, berline | Chocs | Sorties de route | Ligne franchie |
+| --- | --- | --- | --- |
+| Virage de 400 m à 110 km/h, maintien de voie | 0 sur 30 | 0 sur 30 | 0 sur 30 |
+| Virage de 230 m à 110 km/h, maintien de voie | 0 sur 30 | 30 sur 30 | 30 sur 30 |
+| … le conducteur reprend le volant à l’alerte | 0 sur 30 | 16 sur 30 | 30 sur 30 |
+| … l’ACC ralentit avant | 0 sur 30 | 0 sur 30 | 0 sur 30 |
+| Voiture qui mord sur la voie, 100 km/h, freinage seul | 19 sur 30, médiane 11 km/h | 0 sur 30 | 0 sur 30 |
+| … évitement dans la voie | 0 sur 30 | 0 sur 30 | 0 sur 30 |
+| Voiture à l’arrêt, 110 km/h, freinage seul | 30 sur 30, médiane 23 km/h | 0 sur 30 | 0 sur 30 |
+| … évitement par la gauche, voie libre | 0 sur 30 | 0 sur 30 | 30 sur 30 |
+| Voiture en face cachée, 110 km/h, freinage seul | 30 sur 30, médiane 30 km/h | 0 sur 30 | 0 sur 30 |
+| … évitement par la gauche | 29 sur 30, médiane 146 km/h | 0 sur 30 | 26 sur 30 |
+
+- **Éviter dans sa voie** supprime les chocs quand l'obstacle ne mord que sur le bord.
+- **Changer de voie** évite l'obstacle si la gauche est libre. Si une voiture en face est cachée, le choc passe de 30 à 146 km/h : c'est ce que l'interdiction du règlement 79 empêche.
+- **Reprendre le volant après l'alerte** ne suffit qu'une fois sur deux dans le virage trop serré. Ralentir avant suffit toujours.
+
 ## D'où viennent les valeurs
 
-Chaque paramètre affiche sa source dans la page. 31 paramètres sur 65 s'appuient au moins en partie sur une source publique. Les 34 autres sont des hypothèses, marquées « hyp. ». Les **seuils de déclenchement** des voitures s'inspirent des délais mesurés par l'AAA, car les constructeurs ne publient pas les leurs. Ceux des camions restent des hypothèses.
+Chaque paramètre affiche sa source dans la page. 36 paramètres sur 87 s'appuient au moins en partie sur une source publique. Les 51 autres sont des hypothèses, marquées « hyp. ». Les **seuils de déclenchement** des voitures s'inspirent des délais mesurés par l'AAA, car les constructeurs ne publient pas les leurs. Ceux des camions restent des hypothèses.
 
 | Donnée | Source |
 |---|---|
@@ -136,6 +188,9 @@ Chaque paramètre affiche sa source dans la page. 31 paramètres sur 65 s'appuie
 | Temps de suivi, redémarrage, mise en veille de l'ACC | [notice Renault](https://www.user-manual.renault.com/ko/node/22142) |
 | Réponse des freins | [Vehicles 7(4):152](https://www.mdpi.com/2624-8921/7/4/152), règlements ONU 13 et 13-H |
 | Adhérence | Wong, *Theory of Ground Vehicles*, repris par [hpwizard.com](https://hpwizard.com/tire-friction-coefficient.html) |
+| Limites du maintien de voie et de l'évitement | [Règlement ONU 79](https://eur-lex.europa.eu/eli/reg/2025/3/oj) |
+| Vitesses au test de l'élan | [km77](https://www.km77.com/revista/engendro-mecanico/el-neumatico-y-la-velocidad-en-la-prueba-de-esquiva/) |
+| Adhérence latérale | Car and Driver : [BMW 330i](https://www.bmwblog.com/2019/04/04/nissan-altima-performs-better-than-bmw-3-series-on-skid-pad-per-cd/) cité par BMWBLOG, [SUV compacts](https://news.yahoo.com/tech/comparison-test-2024-compact-suvs-134700326.html) |
 | Temps de réaction | Green (2000), [doi:10.1207/STHF0203_2](https://doi.org/10.1207/STHF0203_2), lu dans des résumés |
 | Freinage du camion | [DEKRA](https://www.dekra-roadsafety.com/en/braking-distance-reduced-almost-third/), lu dans un extrait de recherche |
 
@@ -149,10 +204,15 @@ La page rejoue les vitesses des règlements 152 (M1, N1) ou 131 (N3) et compare 
 
 `test/labo.test.js` compare le moteur à des résultats calculables à la main : distance d'arrêt, plafond de décélération, écart d'équilibre de l'ACC. Il vérifie aussi le verrouillage de l'AEB, la mise en veille, le redémarrage après 3 s et le masquage. Il contrôle enfin les distances d'arrêt et les vitesses d'impact face aux mesures ci-dessus.
 
+`test/virage.test.js` vérifie l'accélération v²/R, l'angle de braquage d'Ackermann corrigé du sous-virage, la géométrie de la route, la symétrie gauche-droite, les limites du règlement 79 et le partage de l'adhérence entre freinage et direction. `test/elan.test.js` refait la table de l'élan.
+
 ## Limites
 
-- Ligne droite seulement : ni virage, ni évitement, ni roulis. Le maintien de voie et l'évitement ont leurs propres bancs d'essai.
-- Adhérence constante, freins sans échauffement, semi-remorque traitée comme un seul bloc.
+- Route plate, une seule courbe par essai.
+- La souplesse de dérive, le roulis et tous les seuils de l'évitement sont des hypothèses : aucune mesure publique trouvée.
+- L'évitement traite un seul obstacle et ne surveille pas l'angle mort.
+- La remorque du semi ne pivote pas : pas de mise en portefeuille ni de balayage en virage.
+- Adhérence constante, freins sans échauffement.
 - Les autres usagers suivent leur programme sans réagir, sauf le suiveur.
 - Les cotes des véhicules masquant l'enfant sont simplifiées par rapport à Euro NCAP.
 

@@ -1,14 +1,14 @@
 # ADAS
 
-Un simulateur d'essais de freinage d'urgence et de régulateur adaptatif, six bancs d'essai interactifs, et un trajet de découverte.
+Un simulateur d'essais de freinage d'urgence, de régulateur adaptatif, de maintien de voie et d'évitement, six bancs d'essai interactifs, et un trajet de découverte.
 
-- **[Le simulateur](labo/README.md)** : vue 3D, 65 paramètres avec leur source, 15 essais modifiables, 7 véhicules, comparaison à des mesures réelles, courbes synchronisées et comparaison de deux réglages.
+- **[Le simulateur](labo/README.md)** : vue 3D, 87 paramètres avec leur source ou leur statut d'hypothèse, 24 essais modifiables, 7 véhicules, comparaison à des mesures réelles, courbes synchronisées et comparaison de deux réglages.
 - **Les bancs d'essai** : on règle un système, puis une recherche adverse trouve le scénario le plus plausible qui le met en échec et le rejoue.
 - **[Le trajet découverte](simulateur/README.md)** : pour tous publics, on coupe une fonction et on voit quelle étape échoue.
 
-*English summary: an AEB/ACC test simulator with sourced parameters, an editable scenario library inspired by Euro NCAP, synchronised plots and A/B comparison, plus six interactive test benches for driver-assistance functions. Each bench searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
+*English summary: an AEB, ACC, lane-keeping and evasive-steering test simulator with sourced parameters, an editable scenario library inspired by Euro NCAP, synchronised plots and A/B comparison, plus six interactive test benches for driver-assistance functions. Each bench searches for the most plausible failing scenario (FORM design point) and estimates failure probabilities by importance sampling. Plain JavaScript, no dependencies. Interface and docs are in French.*
 
-![Simulateur : freinage brutal devant, deux réglages comparés](labo/capture.png)
+![Simulateur : obstacle révélé par un camion, deux réglages comparés](labo/capture.png)
 
 ## Projets
 

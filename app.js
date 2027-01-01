@@ -98,7 +98,7 @@ function clearCloud() { S.pts = []; $('prog').textContent = ''; cloud(); }
 const hardOf = q => E.SYSTEM.filter(s => !s.soft).map(s => q[s.k]).join();
 function swap(q) { const old = hardOf(S.sys); S.sys = { ...q }; if (hardOf(S.sys) !== old) clearCloud(); sync(); run(); }
 let view = '';
-const VIEWS = { simulateur: { t: 'Simulateur ADAS', q: 'Règle le freinage d’urgence, le régulateur, les capteurs et le véhicule, puis mesure l’effet.' }, decouverte: { t: 'Trajet découverte', q: 'Pour tous publics : six aides à la conduite dans une voiture. Coupe-en une et regarde ce qui casse.' } };
+const VIEWS = { simulateur: { t: 'Simulateur ADAS', q: 'Règle le freinage d’urgence, le régulateur, la direction, les capteurs et le véhicule, puis mesure l’effet.' }, decouverte: { t: 'Trajet découverte', q: 'Pour tous publics : six aides à la conduite dans une voiture. Coupe-en une et regarde ce qui casse.' } };
 const mark = id => document.querySelectorAll('#nav a').forEach(q => { if (q.hash === '#' + id) { q.setAttribute('aria-current', 'page'); $('nav').scrollLeft = q.offsetLeft - 40; } else q.removeAttribute('aria-current'); });
 // Affiche le simulateur ou un projet : commandes, textes et calcul.
 function open(id) {
